@@ -1,0 +1,36 @@
+spring:
+  application:
+    name: campuslearn-core
+  threads:
+    virtual:
+      enabled: true
+  jackson:
+    time-zone: Asia/Shanghai
+    serialization:
+      write-dates-as-timestamps: false
+  web:
+    resources:
+      add-mappings: false
+
+server:
+  port: 8080
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+      group:
+        readiness:
+          # 契约 §12.1：readiness 失败时需返回失败组件名（Actuator 不会泄露连接串）
+          show-details: always
+
+logging:
+  level:
+    root: INFO

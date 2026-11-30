@@ -1,0 +1,33 @@
+# Build
+target/
+*.class
+*.jar
+!.mvn/wrapper/maven-wrapper.jar
+
+# IDE
+.idea/
+*.iml
+.vscode/
+*.ipr
+*.iws
+
+# Local secrets (RED-06)
+.env
+.env.local
+.env.*.local
+
+# Logs / runtime
+logs/
+*.log
+*.pid
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Maven wrapper downloads
+.mvn/wrapper/maven-wrapper.jar.tmp
+
+# 本机 Maven 缓存（沙箱内可写目录，不入库）
+.m2repo/
+.mvn-home/

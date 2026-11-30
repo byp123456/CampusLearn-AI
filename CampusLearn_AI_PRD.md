@@ -1,0 +1,294 @@
+# CampusLearn AI 需求规格说明书 v1.0
+
+> 依据《AGENTS.md》《TECH_STACK.md》生成；面向校招项目 / 毕业设计 / 原型到小规模上线。  
+> 本文档同时是产品 PRD 与工程需求基线：功能可验收、架构红线可检查、AI 质量可评测。
+
+---
+
+## 0. 文档信息
+
+| 项 | 内容 |
+|---|---|
+| 项目代号 | CampusLearn AI |
+| 文档版本 | v1.0 |
+| 生成日期 | 2026-11-30 |
+| 参考输入 | `/mnt/agents/upload/AGENTS.md`、`/mnt/agents/upload/TECH_STACK.md` |
+| 架构基线 | 模式 B：模块化单体 + 独立 `ai-service`，不做全量微服务 |
+| 技术基线 | Java 21 LTS、Spring Boot 3.3.x、MyBatis-Plus 3.5.x、MySQL 8.0、Redis 7.x、Spring AI Alibaba、DashScope qwen-max/qwen-plus、PostgreSQL + pgvector、Resilience4j 2.x |
+| 验证基线 | `./mvnw clean compile`、 `./mvnw test`、 `./mvnw verify`、 `./mvnw clean package`、 `cd ai-service && ./mvnw clean verify`；禁止 `-DskipTests` |
+
+---
+
+## 1. 背景与问题陈述
+
+市场类似在线教育/校园平台通常具备：统一身份、课程目录、报名/订单、学习资源、搜索/答疑、推荐、运营后台。本项目要在用户/课程/订单闭环之上，增加“不是套壳”的 AI 能力：
+
+1. **答疑质量不可控**：通用大模型容易编造课程细节，必须 RAG 检索、引用来源、置信度判断与低置信兜底。
+2. **推荐需要可解释**：冷启动没有行为数据，先用规则/标签/热门回退；LLM 只做 Top-5 重排与解释，不进入召回主链路。
+3. **AI 服务故障必须隔离**：业务调用 `ai-service` 必须有超时、熔断、限流、可执行降级路径，不能让模型延迟拖垮主站。
+4. **工程克制**：校招/毕设阶段避免全量 Spring Cloud Alibaba、Seata、Milvus、复杂推荐训练等过度设计；每个组件都要有“不选另一个”的理由。
+
+---
+
+## 2. 目标与成功指标
+
+> 指标为项目目标与验收口径；涉及外部市场数据时不作承诺，以可观测系统实测为准。
+
+| 类别 | 目标 | 指标/口径 | 优先级 |
+|---|---|---|---|
+| 业务闭环 | 用户可注册/登录，浏览课程，创建并支付/取消订单，看到订单状态流转 | 核心链路 E2E 通过；重复下单被唯一索引/幂等拦截 | P0 |
+| AI 答疑可信 | 答疑必须返回课程文档引用；低置信走兜底 | 评测集引用命中率 ≥ 90%；低置信 query 不强行生成；兜底链路可演示 | P0 |
+| AI 可用性 | DashScope 超时/熔断时业务不崩 | 模拟超时 → 熔断 → FAQ/本地简化回答/热门课程，链路全通；有命令与测试回显 | P0 |
+| 推荐可解释 | 新用户可得到同专业热门；有行为后规则/相似课程可解释；LLM 不阻塞主推荐 | 推荐主响应不依赖 LLM 成功；解释文本标注“由 AI 生成，仅供学习参考” | P1 |
+| 工程可维护 | 模块边界清晰，事务边界正确，无 N+1，新增查询附 EXPLAIN | 审查按：事务边界 → 模块边界 → N+1/索引 → AI 降级 → 敏感信息 → 测试覆盖 | P0 |
+| 性能基线 | 业务页面与答疑在原型规模可接受 | 单机/容器原型目标：普通列表 P95 < 300ms；答疑首 token P95 < 3s（DashScope 正常）；熔断兜底 P95 < 800ms；具体以实测压测报告修正 | P1 |
+
+---
+
+## 3. 角色与使用场景
+
+| 角色 | 诉求 | 典型场景 |
+|---|---|---|
+| 学生/学习者 | 找课、买课、问课程问题、获得解释性推荐 | 注册选专业/兴趣 → 看课程详情 → 下单 → 学习页提问 → 看引用来源与推荐 |
+| 教师/运营 | 维护课程与知识库，管理 FAQ，观察答疑质量 | 上传课程文档/FAQ → 触发知识库入库 → 查看低置信问题并补充材料 |
+| 管理员 | 用户、订单、课程上下架、敏感操作审计 | 课程上下架、订单退款审核、查看 traceId 串联日志 |
+| 系统/AI 服务 | 稳定运行、故障隔离、可降级、可观测 | DashScope 超时自动熔断；Redis 缓存低置信问题；Actuator/日志暴露健康状态 |
+
+---
+
+## 4. 范围
+
+### 4.1 In Scope（本期必须）
+
+- Web 管理端/学习端后端 API；小程序/前端如存在，仅通过同一 API 接入。
+- 业务单体模块：`user`、`course`、`order`、`common`、`config`；模块间 Java Service 接口调用。
+- `ai-service`：`chat` 答疑编排、`rag` 检索、`recommend` 重排解释、`fallback` 降级、`config`。
+- MySQL 业务数据、Redis 缓存/会话/低置信短时缓存、独立 PostgreSQL + pgvector 向量库。
+- DashScope qwen-max/qwen-plus；可配置切换；可选 Ollama 本地兜底。
+- Resilience4j：业务调用 `ai-service`、ai-service 调用 DashScope 的超时/熔断/限流/降级。
+- 最小可观测：`traceId` MDC、关键日志、Actuator health/metrics；Micrometer/Zipkin/Prometheus 为可选项，不作为 P0。
+
+### 4.2 Out of Scope / Non-goals（本期明确不做）
+
+- 不拆分全量微服务；不引入 Nacos、Gateway、OpenFeign、Sentinel、Seata。
+- 不把业务 MySQL 与 pgvector PostgreSQL 合并到同一实例。
+- 不在 `ai-service` 直接连接业务 MySQL；业务数据经业务单体内部接口获取。
+- 不引入 Milvus/Qdrant；不上自己训练/微调模型；不在无行为数据时强行上 CF/embedding 复杂模型。
+- RocketMQ、完整链路追踪、Prometheus 告警不作为起步强依赖；如时间不足，用同步调用 + 降级 + 可解释设计表达取舍。
+
+---
+
+## 5. 总体约束（需求与验收共用）
+
+1. **分层**：`controller → service → mapper`；Controller 仅校验与路由，不直接依赖 Mapper；Service 返回 DTO/VO，不返回 Entity；Entity 不出 Controller。
+2. **事务**：`@Transactional` 仅 public 且经 Spring 代理；禁止 `this.xxx()` 自调用带事务方法；禁止跨服务/RPC/AI 调用在事务内；需要时在事务提交后触发。
+3. **数据访问**：禁止循环 `selectById`，批量用 `selectBatchIds`/XML 联表；分页必须上限；新增/修改查询交付附 `EXPLAIN`。
+4. **异常日志**：业务异常统一 `BizException(code,msg)`；禁止空吞异常；敏感字段脱敏；全链路 `traceId`。
+5. **并发/虚拟线程**：IO 密集路径用虚拟线程友好写法；临界区用 `ReentrantLock`；禁止在 `synchronized` 内执行 DashScope/HTTP/Redis 等远程调用。
+6. **依赖规范**：`jakarta.*`；MapStruct 做转换，禁止 `BeanUtils.copyProperties`；Lombok 生成 getter/setter；密钥走环境变量或 `${SECRET_KEY}`。
+7. **版本锁定**：未经确认不得修改 `pom.xml` parent、JDK 21、Spring Boot 3.3.x、MyBatis-Plus 3.5.x、MySQL 8.0、Redis 7.x、Spring AI Alibaba 兼容版本、Resilience4j 2.x。
+
+---
+
+## 6. 功能需求
+
+### 6.1 用户模块 FE-USER
+
+| 编号 | 需求 | 优先级 | 验收标准 |
+|---|---|---|---|
+| USER-01 | 注册/登录/退出，支持密码登录；会话可由 Redis 管理 | P0 | Given 未登录用户提交合法注册信息，When 注册成功，Then 返回脱敏用户 DTO；重复用户名/邮箱返回统一 BizException；日志不出现明文密码。 |
+| USER-02 | 用户资料：昵称、头像、角色、专业/兴趣标签 | P0 | Controller 入参 JSR-303 校验；返回 VO 不含密码哈希/盐/身份证/手机号全量；更新接口幂等。 |
+| USER-03 | 权限最小化：学生、教师/运营、管理员 | P0 | 管理端接口必须鉴权；未授权返回 401/403；越权访问课程/订单他人数据被拒绝。 |
+| USER-04 | 用户注销/冻结（管理端） | P1 | 冻结用户不能登录/下单；操作记录审计日志含 traceId 与操作者。 |
+
+### 6.2 课程模块 FE-COURSE
+
+| 编号 | 需求 | 优先级 | 验收标准 |
+|---|---|---|---|
+| COURSE-01 | 课程目录：分页、筛选（分类/专业/标签/难度/价格）、排序 | P0 | 分页带最大 pageSize 限制；无 limit 的全量 `selectList` 禁止暴露；热门课程可走 Redis，失效策略明确。 |
+| COURSE-02 | 课程详情：基础信息、教师信息、章节/文档摘要、上下架状态 | P0 | 未上架课程仅管理员/教师可见；返回 VO 不含内部字段；详情访问可埋点（不落库也可日志）。 |
+| COURSE-03 | 课程与知识库绑定 | P0 | 一门课程可关联 N 个文档 chunk；下架课程默认不参与答疑检索，除非运营显式允许。 |
+| COURSE-04 | 课程 CRUD（教师/运营） | P0 | 新增/修改走 Service 事务；删除仅软下架；重要操作审计。 |
+
+### 6.3 订单模块 FE-ORDER
+
+| 编号 | 需求 | 优先级 | 验收标准 |
+|---|---|---|---|
+| ORDER-01 | 创建订单：用户 + 课程快照 + 金额 + 状态机 | P0 | 同一 `user_id + course_id` 未完成订单唯一约束生效；重复提交/网络重试不重复扣费/不重复生成有效订单；状态只按允许流转。 |
+| ORDER-02 | 下单幂等与事务边界 | P0 | Service 方法 public + Spring 代理；扣减/占用与订单创建同事务；事务内不调用 AI/远程推荐；Redis 防重令牌与 DB 唯一索引双保险。 |
+| ORDER-03 | 支付回调/取消/退款（原型可用模拟支付） | P0 | 回调验签与幂等；重复回调不重复变更；退款必须二次确认并留审计；任何唯一索引/幂等逻辑变更须人工审批（红线）。 |
+| ORDER-04 | 我的订单/订单详情 | P0 | 仅本人或管理员可见；分页上限；金额分/元口径统一，前端展示由 VO 格式化。 |
+
+### 6.4 AI 答疑 FE-AI-CHAT
+
+| 编号 | 需求 | 优先级 | 验收标准 |
+|---|---|---|---|
+| AI-01 | 答疑编排固定为：检索 → 组装 prompt → 调用模型 → 引用返回 | P0 | 未检索直接生成视为缺陷；响应包含 answer、citations（document_id/chunk_id/相似度）、confidence、fallback 标记。 |
+| AI-02 | 引用来源强制返回 | P0 | 无 citation 的回答不合格；前端/接口可展示“来源课程文档”；评测集中引用命中率 ≥ 90%。 |
+| AI-03 | 置信度阈值与低置信兜底 | P0 | 相似度低于阈值时不让模型硬答；返回 FAQ 列表或“未找到可靠内容，建议联系教师”；同 query 短时可走 Redis 低置信缓存。 |
+| AI-04 | DashScope 调用韧性 | P0 | 必须配置超时 + Resilience4j 熔断/限流；超时默认不超过业务可接受阈值；熔断后走可执行降级：本地 Ollama 简化回答或 FAQ。 |
+| AI-05 | 降级路径真实可执行 | P0 | 集成测试模拟 DashScope 超时/5xx → 触发熔断 → 返回 FAQ/简化回答；测试不 mock 掉 Resilience4j 核心行为。 |
+| AI-06 | 模型可配置切换 | P0 | qwen-max/qwen-plus 通过配置项切换；业务代码禁止硬编码模型名；成本敏感场景可默认 qwen-plus。 |
+| AI-07 | 流式输出（可选） | P1 | 如实现 SSE/stream，必须处理客户端断连、超时与完整 citation 最终帧。 |
+
+### 6.5 知识库/RAG FE-AI-RAG
+
+| 编号 | 需求 | 优先级 | 验收标准 |
+|---|---|---|---|
+| RAG-01 | 文档入库：上传 → 解析 → 切分 → embedding → pgvector 落库 | P0 | 教师/运营可触发入库；同一文档重入可幂等覆盖或版本化；chunk 元数据含 course_id/document_id/chunk_no。 |
+| RAG-02 | 向量检索与过滤 | P0 | 检索按 course/上架状态过滤；`hnsw.ef_search` 可配置；返回 Top-K 与相似度；独立 PG 实例，不连业务 MySQL。 |
+| RAG-03 | 重排（可选起步） | P1 | 如加重排，必须可关闭；开启时记录重排前后分数与耗时；默认阈值可配置。 |
+| RAG-04 | 删除/下架同步 | P0 | 课程下架或文档删除后，检索不可返回失效 chunk；有测试验证过滤条件。 |
+
+### 6.6 推荐 FE-REC
+
+| 编号 | 需求 | 优先级 | 验收标准 |
+|---|---|---|---|
+| REC-01 | 冷启动推荐 | P0 | 无行为数据时：专业/兴趣标签匹配 + 同专业热门回退；推荐理由规则可解释。 |
+| REC-02 | 有行为后相似课程 | P1 | 可用课程 embedding 余弦相似或 Item-CF；必须能输出“为什么推荐”的证据字段；不阻塞主响应。 |
+| REC-03 | LLM 仅 Top-5 重排与解释 | P1 | 召回主链路不依赖 LLM；LLM 失败/超时仅丢失解释，不返回空推荐；解释文本明确 AI 生成属性。 |
+| REC-04 | 评估口径 | P1 | 埋点支持点击率/曝光；保留 NDCG@K 计算输入；项目答辩可解释“现阶段为什么不上复杂模型”。 |
+
+### 6.7 管理与运营 FE-ADMIN
+
+| 编号 | 需求 | 优先级 | 验收标准 |
+|---|---|---|---|
+| ADMIN-01 | 课程/订单/用户管理基础后台 API | P0 | 全部鉴权；敏感操作二次确认；所有写操作有审计日志。 |
+| ADMIN-02 | AI 质量运营台（最小） | P1 | 可查看低置信 query、无引用回答、降级次数、DashScope 失败/熔断状态；支持将 query 标记进 FAQ。 |
+| ADMIN-03 | FAQ 维护 | P1 | FAQ 可作为低置信兜底与人工补充材料；FAQ 变更生效不需重启。 |
+
+### 6.8 集成与降级矩阵 FE-INT
+
+| 调用方 | 被调方 | 超时/熔断/限流 | 降级动作 | 验收 |
+|---|---|---|---|---|
+| 业务单体 | `ai-service` 答疑 | Resilience4j `@TimeLimiter/@CircuitBreaker/@RateLimiter` 可配置 | 返回 FAQ/“AI 繁忙”/热门课程；不抛裸异常到前端 | P0，集成测试验证 |
+| 业务单体 | `ai-service` 推荐重排 | 独立超时；不阻塞推荐主响应 | 返回规则召回结果，仅解释缺失 | P1 |
+| `ai-service` | DashScope | 超时 ≤ 阈值；熔断/限流 | Ollama 简化回答或 FAQ | P0 |
+| `ai-service` | pgvector | 超时/重试有限 | 检索失败不硬答，走兜底 | P0 |
+
+---
+
+## 7. 非功能需求
+
+| 类别 | 要求 | 验收 |
+|---|---|---|
+| 性能 | 普通读接口 P95 < 300ms（原型规模）；答疑首 token 目标 P95 < 3s；熔断兜底 P95 < 800ms | 提供压测/采样报告；指标口径写明并发、数据量、环境 |
+| 可用性 | AI 故障不影响登录/课程/订单主链路 | 故障演练：关闭 DashScope 后主站核心 API 仍可用 |
+| 安全 | 鉴权、参数校验、SQL 注入防护、密钥不入库不入日志、敏感字段脱敏 | 依赖扫描/日志抽查/越权测试 |
+| 隐私合规 | 手机号/邮箱/身份证等最小化展示与脱敏；答疑内容不默认进入公开语料 | 日志与 DTO 抽查；配置项关闭训练用途表达 |
+| 事务一致 | 本地事务 + 唯一索引优先；跨服务最终一致可解释 | 事务边界审查；重复下单/回调幂等测试 |
+| 可观测 | traceId 贯穿业务与 ai-service；关键日志含降级原因/熔断状态/模型名配置引用 | 检索日志可按 traceId 串联一次答疑 |
+| 可测试 | Testcontainers 真实 MySQL/PG/Redis；禁止 H2 模拟；新增 public 方法有单测；AI 降级有集成测试 | 第 12 节命令全部实际运行并回显 |
+| 兼容 | Java 21、Spring Boot 3.3.x、`jakarta.*`；不使用 `javax.servlet/javax.validation` | 编译与依赖扫描 |
+| 容量 | 原型数据量：课程百级、订单万级、知识库 chunk 十万级以内；向量检索 P99 目标 10–40ms 可调参复测 | 说明容量假设；超出后按演进路径评估 Qdrant |
+
+---
+
+## 8. 数据需求概要（关键不变量，非完整 DDL）
+
+| 域 | 关键表/集合 | 关键约束/索引 | 备注 |
+|---|---|---|---|
+| 用户 | `user`、用户标签/角色 | username/email 唯一；手机号加密或脱敏存储 | 密码哈希不可逆；日志脱敏 |
+| 课程 | `course`、章节、课程标签、课程文档 | 上架状态索引；分类/专业/标签联合查询索引 | 详情/列表分页上限 |
+| 订单 | `order`、`order_item`/支付流水 | `user_id + course_id + 未完成状态` 唯一或等价幂等约束；订单号唯一；状态机索引 | 唯一索引/幂等变更人工审批 |
+| 会话/缓存 | Redis key 规范 | TTL 明确；低置信 query 缓存短 TTL；防重令牌一次性 | 不存敏感明文 |
+| 向量库 | `document`、`chunk`、`embedding` | `course_id`、上架过滤、`document_id+chunk_no` 唯一；pgvector HNSW | 独立 PostgreSQL，不连业务 MySQL |
+
+> 所有新增/修改 SQL 在 PR 中附 `EXPLAIN`，并标注数据量级、索引命中、rows 估算、是否全表扫描。
+
+---
+
+## 9. 接口需求概要
+
+| 接口域 | 示例 | 关键要求 |
+|---|---|---|
+| Auth/User | `POST /api/auth/register`、`POST /api/auth/login`、`GET /api/users/me` | 统一返回；脱敏 VO；限流；错误码稳定 |
+| Course | `GET /api/courses`、`GET /api/courses/{id}`、运营 CRUD | 分页上限；缓存一致性说明；未上架访问控制 |
+| Order | `POST /api/orders`、`POST /api/orders/{id}/cancel`、支付回调 | 幂等键；状态机；回调验签；金额单位明确 |
+| AI Chat | `POST /api/ai/chat` 或内部 `ai-service/chat` | 必填 question、course_id 可选、trace_id；响应必含 citations/confidence/fallback |
+| RAG Admin | `POST /api/admin/rag/ingest`、`DELETE /api/admin/rag/documents/{id}` | 教师/运营权限；入库幂等；下架同步 |
+| Recommend | `GET /api/recommendations?userId=&scene=` | 主响应不依赖 LLM；解释可缺失但推荐不为空 |
+
+统一返回建议：`{code, message, data, traceId}`；错误码与 `BizException` 映射稳定；外部错误不泄露堆栈、密钥、SQL。
+
+---
+
+## 10. AI 质量与评测需求
+
+1. 建立课程答疑评测集：覆盖高频问题、边缘问题、诱导编造问题、课程外问题；每题标注期望引用文档与是否应兜底。
+2. 必测指标：引用命中率、无引用率、低置信正确兜底率、DashScope 超时降级成功率、端到端 P95/P99。
+3. 禁止用模型自评作为唯一质量证据；需保留检索分数、prompt 版本、模型配置引用、traceId。
+4. 每次 prompt/阈值/模型配置变更，需回归评测集并记录差异。
+
+---
+
+## 11. 安全与红线映射
+
+| 红线 | 需求落点 |
+|---|---|
+| RED-01 不引入 Nacos/Gateway/OpenFeign/Sentinel/Seata | 第 4.2 节；集成通过内部 HTTP 客户端 + Resilience4j，不用 Feign |
+| RED-02 MySQL 与 pgvector 不合并 | 第 8 节；独立 PG 实例 |
+| RED-03 ai-service 不直连业务 MySQL | 业务数据经业务单体接口；ai-service 仅访问自有 PG/Redis/模型 |
+| RED-04 订单唯一索引/幂等不擅自改 | ORDER-01/03；变更须人工审批 |
+| RED-05 禁 skip tests | 第 12 节；证据不足视为未完成 |
+| RED-06 不硬编码密钥 | 配置 `${...}`/环境变量；日志与仓库扫描 |
+| RED-07 synchronized 内不做远程调用 | AI-04、非功能并发；虚拟线程路径代码评审必查 |
+
+---
+
+## 12. 交付前验证（必须实际运行）
+
+```bash
+./mvnw clean compile
+./mvnw test
+./mvnw verify                 # Testcontainers 启动 MySQL / PostgreSQL / Redis，禁止 H2 冒充
+./mvnw clean package
+cd ai-service && ./mvnw clean verify
+```
+
+证据要求：
+
+- 命令回显 + 关键测试名 + 通过数量；不接受“自述通过”。
+- 新增/修改 SQL 附 `EXPLAIN`。
+- AI 降级链路集成测试必须展示：DashScope 超时 → 熔断计数增加 → 返回 FAQ/简化回答 → traceId 可串联。
+- 新增 public 方法有单测；事务/并发/SQL/AI 降级改动有集成测试。
+- Commit message：祈使句、首行 ≤ 50 字符、说明 what/why；AI 生成 commit 带 `[AI]` 前缀。
+
+---
+
+## 13. 里程碑建议
+
+| 里程碑 | 范围 | 出口标准 |
+|---|---|---|
+| M0 底座 | 工程骨架、模块边界、统一返回/异常、日志 traceId、CI 命令 | 验证命令全绿；空模块边界符合 AGENTS.md |
+| M1 业务闭环 | 用户/课程/订单 P0；支付模拟；幂等与唯一索引 | 重复下单/重复回调被拦截；订单状态机测试通过 |
+| M2 AI 答疑可信 | RAG 入库、检索、引用、置信度、低置信缓存、DashScope 韧性 | 评测集引用命中率达标；降级链路演练通过 |
+| M3 推荐与运营 | 冷启动推荐、Top-5 重排解释、FAQ/质量台最小版 | LLM 失败不空推荐；低置信 query 可运营处理 |
+| M4 硬化答辩 | 压测、EXPLAIN、安全脱敏、故障演练、文档 | 可完整演示“业务不依赖 AI 可用，但 AI 增强体验” |
+
+---
+
+## 14. 风险与决策记录模板
+
+| 风险/决策 | 触发条件 | 应对 | 是否触红线 |
+|---|---|---|---|
+| DashScope 配额/超时 | 失败率升高、P99 超标 | 熔断 + 限流 + qwen-plus 降本 + FAQ/Ollama 兜底 | 否 |
+| pgvector 性能不足 | chunk 规模/召回延迟超目标 | 调 `hnsw.ef_search`、重建索引、过滤下推；仍不足再评估 Qdrant | 演进而非起步 |
+| 订单一致性误改 | 有人提议改唯一索引/幂等 | 停止并人工审批；补影响分析与回滚方案 | 是，RED-04 |
+| 范围蔓延 | 提议引入注册中心/网关/分布式事务/Milvus | 引用第 4.2 与第 11 节拒绝或转入后续演进 | 多数是，RED-01/02 |
+
+---
+
+## 15. 开放问题（需确认，不猜）
+
+1. 是否实现真实支付，还是原型仅模拟支付回调？默认建议：M1 用模拟回调，接口预留验签。
+2. 前端范围：Web、管理端是否必交？小程序是否仅 API 兼容？默认建议：本期以后端 API 为主。
+3. 知识库文档格式：PDF/Word/Markdown/视频字幕？默认建议：Markdown + PDF 文本层优先。
+4. 是否引入 Ollama 本地兜底？默认建议：做成可选 profile，不强依赖。
+5. 推荐埋点与评测集规模：默认建议先 50–200 条评测问题，埋点只留必需字段。
+
+---
+
+## 16. 一句话验收原则
+
+**业务闭环可用且不被 AI 拖垮；AI 答疑有检索、有引用、有阈值、有兜底；工程实现克制、可测、可讲清取舍。**

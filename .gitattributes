@@ -1,0 +1,5 @@
+# 统一换行策略：源码/脚本 LF，Windows 脚本 CRLF
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+mvnw text eol=lf

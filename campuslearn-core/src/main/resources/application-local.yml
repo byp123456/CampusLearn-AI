@@ -1,0 +1,9 @@
+spring:
+  config:
+    activate:
+      on-profile: local
+
+logging:
+  level:
+    com.campuslearn: DEBUG
+    org.springframework.web: DEBUG
