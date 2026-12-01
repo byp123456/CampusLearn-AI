@@ -23,6 +23,7 @@ public enum ErrorCode {
 
     RESOURCE_NOT_FOUND(3001, 404, "资源不存在"),
     COURSE_NOT_ON_SHELF(3002, 404, "课程不存在或未上架"),
+    LEARNING_NOT_ENTITLED(3003, 403, "未购买/未开通学习"),
 
     DUPLICATE_REQUEST(4001, 409, "重复提交"),
     ORDER_STATE_ILLEGAL(4002, 409, "当前状态不允许该操作"),

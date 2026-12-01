@@ -64,6 +64,18 @@ class ArchitectureTest {
                     "com.campuslearn.course.mapper..", "com.campuslearn.course.entity..");
 
     /**
+     * 学习模块边界（AGENTS §3.1）：learning 只经 CourseQueryApi/OrderAccessApi 读数据，
+     * 禁止依赖 course/order/user 的 Mapper/Entity（AC-L-11）。
+     */
+    @ArchTest
+    static final ArchRule learningModuleMustNotTouchOtherModulePersistence = noClasses()
+            .that().resideInAPackage("com.campuslearn.learning..")
+            .should().dependOnClassesThat().resideInAnyPackage(
+                    "com.campuslearn.user.mapper..", "com.campuslearn.user.entity..",
+                    "com.campuslearn.course.mapper..", "com.campuslearn.course.entity..",
+                    "com.campuslearn.order.mapper..", "com.campuslearn.order.entity..");
+
+    /**
      * 时间契约（Implements.md §1.9，D-M0-08）：对外 DTO/VO 只允许带偏移的时间类型，
      * 禁止 LocalDateTime/Instant 进入接口层，避免 M1 静默输出无偏移时间。
      */
@@ -79,4 +91,5 @@ class ArchitectureTest {
             .should().dependOnClassesThat().haveFullyQualifiedName("java.time.Instant")
             .allowEmptyShould(true);
 }
+
 

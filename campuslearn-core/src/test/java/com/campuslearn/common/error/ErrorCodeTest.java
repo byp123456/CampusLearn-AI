@@ -24,6 +24,7 @@ class ErrorCodeTest {
         expected.put(2003, 403);
         expected.put(3001, 404);
         expected.put(3002, 404);
+        expected.put(3003, 403);
         expected.put(4001, 409);
         expected.put(4002, 409);
         expected.put(4003, 409);
@@ -56,3 +57,4 @@ class ErrorCodeTest {
                 .doesNotHaveDuplicates();
     }
 }
+

@@ -12,6 +12,7 @@ import { confirmAction } from '@/utils/confirm'
 import { notifyError, notifySuccess, notifyWarning } from '@/utils/feedback'
 import { formatPrice } from '@/utils/money'
 import { maxPageFor, PAGE_SIZE_OPTIONS } from '@/utils/pagination'
+import CourseLearningOverviewDialog from '@/views/learning/components/CourseLearningOverviewDialog.vue'
 import {
   buildCourseStatusRequest,
   courseStatusActions,
@@ -37,6 +38,11 @@ const loading = ref(false)
 const errorText = ref('')
 const errorTraceId = ref('')
 const busyId = ref<number | null>(null)
+
+/** 学习概览（P1）弹窗：教师本人课程/OPERATOR/ADMIN 可见。 */
+const overviewVisible = ref(false)
+const overviewCourseId = ref<number | null>(null)
+const overviewCourseTitle = ref('')
 
 const courses = computed(() => result.value?.records ?? [])
 const total = computed(() => result.value?.total ?? 0)
@@ -142,6 +148,12 @@ function goEdit(course: CourseSummary): void {
   void router.push({ name: 'admin-course-edit', params: { id: course.courseId } })
 }
 
+function openOverview(course: CourseSummary): void {
+  overviewCourseId.value = course.courseId
+  overviewCourseTitle.value = course.title
+  overviewVisible.value = true
+}
+
 function goCreate(): void {
   void router.push({ name: 'admin-course-new' })
 }
@@ -241,9 +253,10 @@ onMounted(() => void load())
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="220" align="center">
+          <el-table-column label="操作" width="300" align="center">
             <template #default="{ row }">
               <div class="row-actions">
+                <el-button link type="primary" @click="openOverview(row)">学习概览</el-button>
                 <el-button link type="primary" @click="goEdit(row)">编辑</el-button>
                 <el-button
                   v-for="action in statusActions(row)"
@@ -276,6 +289,12 @@ onMounted(() => void load())
         <span class="muted page-note">上下架与强制下架均二次确认，原因写入审计日志。</span>
       </div>
     </template>
+
+    <CourseLearningOverviewDialog
+      v-model="overviewVisible"
+      :course-id="overviewCourseId"
+      :course-title="overviewCourseTitle"
+    />
   </div>
 </template>
 

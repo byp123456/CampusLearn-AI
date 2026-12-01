@@ -31,6 +31,63 @@ components:
             properties:
               field: {type: string}
               message: {type: string}
+    LearningEnrollment:
+      type: object
+      properties:
+        enrollmentId: {type: integer, format: int64}
+        courseId: {type: integer, format: int64}
+        courseTitle: {type: string}
+        entitlementSource: {type: string, enum: [FREE, PURCHASE]}
+        totalChapters: {type: integer, minimum: 0}
+        status: {type: string, enum: [NOT_STARTED, IN_PROGRESS, COMPLETED]}
+        progressPercent: {type: integer, minimum: 0, maximum: 100}
+        enrolledAt: {type: string, format: date-time}
+    LearningChapterProgress:
+      type: object
+      properties:
+        chapterId: {type: integer, format: int64}
+        title: {type: string}
+        sortOrder: {type: integer}
+        progressPercent: {type: integer, minimum: 0, maximum: 100}
+        status: {type: string, enum: [NOT_STARTED, IN_PROGRESS, COMPLETED]}
+        lastPositionSec: {type: integer, minimum: 0}
+        lastStudiedAt: {type: string, format: date-time}
+        completedAt: {type: [string, "null"], format: date-time}
+    LearningCourseSummary:
+      type: object
+      properties:
+        courseId: {type: integer, format: int64}
+        title: {type: string}
+        coverUrl: {type: string}
+        totalChapters: {type: integer, minimum: 0}
+        completedChapters: {type: integer, minimum: 0}
+        progressPercent: {type: integer, minimum: 0, maximum: 100}
+        status: {type: string, enum: [NOT_STARTED, IN_PROGRESS, COMPLETED]}
+        lastChapterId: {type: [integer, "null"], format: int64}
+        lastChapterTitle: {type: [string, "null"]}
+        lastStudiedAt: {type: [string, "null"], format: date-time}
+        enrolledAt: {type: string, format: date-time}
+        completedAt: {type: [string, "null"], format: date-time}
+    LearningRecord:
+      type: object
+      properties:
+        recordId: {type: integer, format: int64}
+        chapterId: {type: integer, format: int64}
+        chapterTitle: {type: string}
+        recordType: {type: string, enum: [START, PROGRESS, COMPLETE]}
+        progressPercent: {type: integer, minimum: 0, maximum: 100}
+        durationSec: {type: integer, minimum: 0}
+        clientTs: {type: [string, "null"], format: date-time}
+        createdAt: {type: string, format: date-time}
+    LearningProgressRequest:
+      type: object
+      required: [progressPercent]
+      properties:
+        progressPercent: {type: integer, minimum: 0, maximum: 100}
+        positionSec: {type: integer, minimum: 0}
+        durationSec: {type: integer, minimum: 0, maximum: 3600}
+        eventId: {type: string, maxLength: 64}
+        clientTs: {type: string, format: date-time}
   securitySchemes:
     bearerAuth:
       type: http
@@ -235,5 +292,89 @@ paths:
       tags: [admin]
       summary: 审计日志查询（actor/action/targetType/时间/分页）
       responses: {"200": {description: OK}, "403": {description: 需要 ADMIN}}
-
+  /api/v1/learning/courses/{courseId}/enroll:
+    post:
+      tags: [learning]
+      summary: 选课/开通学习（已支付或免费；幂等，重复返回同一档案）
+      parameters:
+        - {in: path, name: courseId, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+        "401": {description: 未登录（2001）}
+        "403": {description: 未购买/未开通（3003）}
+        "404": {description: 课程不存在（3001）/未上架（3002）}
+  /api/v1/learning/courses:
+    get:
+      tags: [learning]
+      summary: 我的学习列表（分页/状态筛选，仅本人）
+      parameters:
+        - {in: query, name: page, schema: {type: integer, default: 1}}
+        - {in: query, name: pageSize, schema: {type: integer, default: 10}}
+        - {in: query, name: status, schema: {type: string, enum: [ALL, NOT_STARTED, IN_PROGRESS, COMPLETED], default: ALL}}
+      responses:
+        "200": {description: OK}
+        "400": {description: 分页/状态参数非法（1001/1002）}
+        "401": {description: 未登录（2001）}
+  /api/v1/learning/courses/{courseId}:
+    get:
+      tags: [learning]
+      summary: 学习详情（章节目录+逐章进度+完成状态）
+      parameters:
+        - {in: path, name: courseId, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+        "401": {description: 未登录（2001）}
+        "403": {description: 未开通（3003）}
+        "404": {description: 课程不存在（3001）}
+  /api/v1/learning/courses/{courseId}/chapters/{chapterId}/progress:
+    put:
+      tags: [learning]
+      summary: 上报章节进度（唯一索引+服务端单调合并，天然幂等）
+      parameters:
+        - {in: path, name: courseId, required: true, schema: {type: integer, format: int64}}
+        - {in: path, name: chapterId, required: true, schema: {type: integer, format: int64}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/LearningProgressRequest"}
+      responses:
+        "200": {description: OK（重复/乱序只前进不后退）}
+        "400": {description: 参数非法/章节不属于课程（1001）}
+        "401": {description: 未登录（2001）}
+        "403": {description: 未开通（3003）}
+        "404": {description: 课程/章节不存在（3001）}
+        "429": {description: 限流（6001）}
+  /api/v1/learning/courses/{courseId}/records:
+    get:
+      tags: [learning]
+      summary: 学习记录分页（eventId 去重）
+      parameters:
+        - {in: path, name: courseId, required: true, schema: {type: integer, format: int64}}
+        - {in: query, name: page, schema: {type: integer, default: 1}}
+        - {in: query, name: pageSize, schema: {type: integer, default: 10}}
+        - {in: query, name: recordType, schema: {type: string, enum: [START, PROGRESS, COMPLETE]}}
+      responses:
+        "200": {description: OK}
+        "400": {description: 分页/类型非法（1001/1002）}
+        "401": {description: 未登录（2001）}
+        "403": {description: 未开通（3003）}
+  /api/v1/learning/continue:
+    get:
+      tags: [learning]
+      summary: 继续学习（无记录返回 data:null；P1）
+      responses:
+        "200": {description: OK}
+        "401": {description: 未登录（2001）}
+  /api/v1/courses/{courseId}/learning/overview:
+    get:
+      tags: [learning]
+      summary: 课程学习概览（教师本人/运营/管理员；P1）
+      parameters:
+        - {in: path, name: courseId, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200": {description: OK}
+        "401": {description: 未登录（2001）}
+        "403": {description: 无权限（2002）}
+        "404": {description: 课程不存在（3001）}
 

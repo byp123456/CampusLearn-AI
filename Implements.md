@@ -1,8 +1,9 @@
-# CampusLearn AI 接口契约文档 v1.1（冻结候选版）
+# CampusLearn AI 接口契约文档 v1.2（冻结候选版）
 
 > 依据《CampusLearn_AI_PRD.md v1.0》与 v1.0 接口文档评审意见生成。  
-> 本版定位：**可冻结的前后端联调与验收契约**。相对 v1.0 补齐了错误响应体、幂等冲突语义、内部签名算法、SSE 帧序列、限流响应头、RAG 异步终态、审计结构、向后兼容规则与契约测试要求。  
-> 本文档以 OpenAPI 3.1 为字段单一事实源（附录给出 schema 组织方式），Markdown 负责业务语义、失败路径与红线映射。
+> 本版定位：**可冻结的前后端联调与验收契约**。v1.1 补齐错误响应体、幂等冲突语义、内部签名算法、SSE 帧序列、限流响应头、RAG 异步终态、审计结构、向后兼容规则与契约测试要求；**v1.2 增量新增学习模块（§19）**。  
+> 本文档以 OpenAPI 3.1 为字段单一事实源（附录给出 schema 组织方式），Markdown 负责业务语义、失败路径与红线映射。  
+> **v1.2 策略**：为不破坏既有章节编号引用，学习模块契约追加为 §19（原「一句话冻结原则」顺延为 §20）；v1.1 → v1.2 为**纯增量**，无 breaking change。学习模块 OpenAPI 草案先独立入仓（`docs/openapi/learning-v1.2-draft.yaml`），实现阶段合并进 `docs/openapi/v1.yaml`。
 
 ---
 
@@ -13,8 +14,8 @@
 | 项      | 内容                                                    |
 | ------ | ----------------------------------------------------- |
 | 项目     | CampusLearn AI                                        |
-| 文档版本   | v1.1（冻结候选）                                            |
-| 生成日期   | 2026-11-30                                            |
+| 文档版本   | v1.2（冻结候选；v1.2 增量新增学习模块 §19）                          |
+| 生成日期   | 2026-12-01（v1.2 学习模块）                                |
 | 架构基线   | 模块化单体 + 独立 `ai-service`（模式 B）                         |
 | 鉴权方式   | 会话 Token（Redis），`Authorization: Bearer <token>`       |
 | 字符集    | UTF-8，`Content-Type: application/json; charset=UTF-8` |
@@ -45,6 +46,7 @@
 | 模块        | 前缀              | 暴露范围         |
 | --------- | --------------- | ------------ |
 | 业务单体      | `/api/v1`       | 公网/前端        |
+| 学习        | `/api/v1/learning` | 登录用户（**仅本人**学习数据，见 §19） |
 | 管理端       | `/api/v1/admin` | 仅管理员/运营      |
 | AI 服务（内部） | `/internal/v1`  | 仅业务单体，校验内部签名 |
 | 健康检查      | `/actuator`     | 内网/运维        |
@@ -122,6 +124,9 @@
 | 更新资料/课程 | `version` 乐观锁                 | 版本冲突返回 5001 |
 | RAG 入库  | `documentId + contentHash`    | 幂等覆盖/版本化    |
 | 埋点上报    | `eventId`                     | 重复丢弃，返回 ack |
+| 选课/开通学习（v1.2） | `user_id + course_id` 唯一索引 | 重复/并发调用返回**同一学习档案**（200），不报 409；**不需要** `Idempotency-Key` |
+| 学习进度上报（v1.2） | `user_id + chapter_id` 唯一索引 + 服务端单调合并 | 重复/乱序上报只前进不后退；客户端无需传 `version`；返回合并后最新状态 |
+| 学习记录（v1.2） | `eventId`（可选）                | 同 `eventId` 只落一条记录，重复 ack |
 
 **Idempotency-Key 冲突语义（强制）**：
 
@@ -139,6 +144,7 @@
 | 登录      | IP + 账号 | 5 次/分钟  | 滑动窗口 |
 | 注册      | IP      | 10 次/小时 | 滑动窗口 |
 | 答疑      | 用户      | 20 次/分钟 | 令牌桶  |
+| 学习进度上报（v1.2） | 用户      | 120 次/分钟 | 令牌桶  |
 | 管理端写操作  | 用户      | 30 次/分钟 | 令牌桶  |
 | 内部 chat | 业务单体    | 100 次/秒 | 令牌桶  |
 
@@ -175,6 +181,12 @@ X-RateLimit-Reset: 1700000000
 - `sessionId`：由服务端生成 UUID，TTL 30 分钟，客户端只回传不构造。
 - `stream`：默认 `false`。
 - `courseSnapshot`：下单时冻结，不可变，不随后续课程修改变化。
+- **学习模块（v1.2）**：
+  - `progressPercent`：整数 0–100；服务端**单调合并**（只增不减），客户端不得回退。
+  - `positionSec` / `durationSec`：秒，非负整数；`durationSec` 单次上限 3600，服务端累计并丢弃异常时长。
+  - `recordType`：`START`/`PROGRESS`/`COMPLETE`；**完成状态只能由服务端推导**，客户端不可直接写 `COMPLETED`。
+  - `eventId`：客户端生成，≤64，用于学习记录去重；可缺省。
+  - 课程进度为章节进度的加权口径，计算规则见 §19.5 与 PRD FE-LEARN。
 
 ---
 
@@ -505,6 +517,8 @@ data: {"confidence":0.82,"fallback":false,"traceId":"..."}
 
 > 主响应不依赖 LLM；LLM 失败仅 `explainAvailable=false`，推荐不为空（REC-03）。
 
+> **与学习模块的关系（v1.2）**：`scene=LEARNING` 的召回信号来自学习模块画像（`learning_signals` → `user_learning_profiles`：最近学习课程 / 标签权重 / 累计时长），推荐只**读**画像（`LearningProfileApi`），不反向侵入学习主链路；学习行为写入与聚合规则见 §19.9。冷启动无画像时回退规则（REC-01）。
+
 ### 7.2 埋点上报 `POST /api/v1/recommendations/events`（REC-04，STUDENT+）
 
 **请求**
@@ -726,6 +740,7 @@ data: {"confidence":0.82,"fallback":false,"traceId":"..."}
 | 权限  | 2002 | 403  | 无权限/越权                          |
 | 资源  | 3001 | 404  | 资源不存在                           |
 | 资源  | 3002 | 404  | 课程未上架                           |
+| 学习  | 3003 | 403  | 未购买/未开通学习（LEARNING_NOT_ENTITLED，v1.2） |
 | 幂等  | 4001 | 409  | 重复下单/重复提交                       |
 | 幂等  | 4003 | 409  | Idempotency-Key 冲突（同 Key 不同请求体） |
 | 订单  | 4002 | 409  | 状态机非法流转                         |
@@ -748,6 +763,8 @@ data: {"confidence":0.82,"fallback":false,"traceId":"..."}
 | 下单/取消          | -     | ✅       | -       | -        | ✅(管理) | -        |
 | 支付回调           | -     | -       | -       | -        | -     | ✅        |
 | AI 答疑          | -     | ✅       | ✅       | ✅        | ✅     | -        |
+| 学习（选课/进度/记录，本人） | -     | ✅       | ✅       | ✅        | ✅     | -        |
+| 课程学习概览（P1）     | -     | -       | ✅(本人课程) | ✅        | ✅     | -        |
 | RAG 入库/检索      | -     | -       | ✅(本人课程) | ✅        | ✅     | -        |
 | FAQ/质量台        | -     | -       | -       | ✅        | ✅     | -        |
 | 用户/订单管理        | -     | -       | -       | -        | ✅     | -        |
@@ -760,6 +777,7 @@ data: {"confidence":0.82,"fallback":false,"traceId":"..."}
 - **单一事实源**：OpenAPI 3.1 文件入仓（`docs/openapi/v1.yaml`），CI 校验 Markdown 与 OpenAPI 一致（字段名、必填、枚举）。
 - **每个接口最少用例**：1 正常、1 参数错误（校验 errors[]）、1 权限错误（401/403）。
 - **重点接口额外用例**：下单幂等冲突（4001/4003）、支付回调重复（幂等）、AI 降级（7002 → fallback 响应）、内部签名失败（2010/2011）、SSE 正常帧序与 error 帧。
+- **学习模块额外用例（v1.2）**：进度重复/乱序上报幂等（只前进不后退）、并发完成只计一次、完成状态服务端推导且不可逆、未开通 3003、选课并发幂等、画像 outbox 重放不重复计数、进度上报限流 429/6001。
 - **降级链路测试**：模拟 DashScope 超时 → 熔断计数增加 → 返回 `fallbackType=OLLAMA/FAQ` → traceId 可串联（AI-05 证据）。
 - **禁止 H2 冒充**：Testcontainers 真实 MySQL/PG/Redis；禁止 `-DskipTests`。
 
@@ -794,6 +812,9 @@ PENDING_PAYMENT → EXPIRED
 | IngestStatus   | `PROCESSING`/`SUCCESS`/`FAILED`                                       |
 | IngestFailCode | `PARSE_FAILED`/`EMBEDDING_FAILED`/`TIMEOUT`/`STORAGE_FAILED`          |
 | RecommendEvent | `EXPOSURE`/`CLICK`/`DETAIL_VIEW`                                      |
+| LearnStatus（v1.2） | `NOT_STARTED`/`IN_PROGRESS`/`COMPLETED`                          |
+| LearningRecordType（v1.2） | `START`/`PROGRESS`/`COMPLETE`                              |
+| LearningSignalType（v1.2，内部） | `ENROLL`/`CHAPTER_START`/`CHAPTER_PROGRESS`/`CHAPTER_COMPLETE`/`COURSE_COMPLETE` |
 
 ### 17.4 下架/删除同步 SLO
 
@@ -837,9 +858,203 @@ Markdown 中字段表与 OpenAPI 对应；CI 做一致性校验，避免漂移�
 | ---- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---- |
 | v1.0 | 2026-11-30 | 初版联调基线                                                                                                                                                       | -    |
 | v1.1 | 2026-11-30 | 补齐统一错误响应体 + errors[]、Idempotency-Key 冲突语义、内部签名算法、限流响应头、SSE 帧序列与重连、RAG 异步终态与失败分类、审计结构、向后兼容四条规则、fallbackType 枚举、下架同步 SLO、契约测试要求、健康检查 liveness/readiness、指标命名冻结 | 契约强化 |
+| v1.2 | 2026-12-01 | **新增学习模块（§19）**：选课/开通（幂等）、我的学习、学习详情、章节进度（唯一索引 + 服务端单调合并，天然幂等）、学习记录（eventId 去重）、完成状态（服务端推导、不可逆）、继续学习/教师概览（P1）；同步新增错误码 3003、学习枚举、权限矩阵行、进度限流、幂等语义、学习行为画像与推荐关系；OpenAPI 草案独立入仓（`learning-v1.2-draft.yaml`）待实现阶段合并 | 增量 |
 
 ---
 
-## 19. 一句话冻结原则
+## 19. 学习模块（FE-LEARN，v1.2 新增）
 
-**业务闭环可用且不被 AI 拖垮；AI 答疑有检索、有引用、有阈值、有兜底；每个失败路径都有确定响应、每个内部调用都有签名、每个异步任务都有终态、每个 breaking change 都有版本与公告。**
+> **v1.2 新增**：选课/购课后学习、章节进度、学习记录、完成状态；学习行为写入画像供推荐使用。
+> 契约详细规格与数据模型见 `docs/spec/M1.7-learning.md`；OpenAPI 草案见 `docs/openapi/learning-v1.2-draft.yaml`（实现阶段合并进 `v1.yaml` 后删除草案）。
+> **边界**：学习链路**不调用 `ai-service`**，AI 故障不影响学习；推荐只读学习画像（单向依赖）。学习数据仅本人可见。
+
+### 19.0 模块与实现落位（「模块名 + Impl」命名契约）
+
+> 自 `learning` 模块起，新增模块统一「接口 + 实现」分离：接口 `<模块名>Service`，实现 **`<模块名>ServiceImpl`（模块名 + Impl）**；存量模块不强制重命名。
+
+| 层/角色 | 命名 | 说明 |
+| --- | --- | --- |
+| 包路径 | `com.campuslearn.learning` | 模块内分层 `controller/service/mapper/entity/dto/vo/converter/domain/api` |
+| REST 入口 | `LearningController` | `/api/v1/learning/**`；仅校验与路由，禁止业务逻辑、禁止直接依赖 Mapper |
+| Service 接口 | `LearningService` | 模块对外主服务 |
+| **Service 实现** | **`LearningServiceImpl`** | 事务边界；返回 VO，不返回 Entity |
+| 教师概览（P1） | `CourseLearningOverviewController` / `LearningOverviewService` / `LearningOverviewServiceImpl` | 教师本人课程校验 |
+| 领域逻辑 | `LearningProgressMerger` | 纯函数：单调合并/完成推导/进度加权（可单测） |
+| 画像 outbox | `LearningSignalPublisher` | 事务内写 `learning_signals` |
+| 画像聚合 | `LearningProfileAggregator` | 事务后异步聚合 `user_learning_profiles`（幂等可重放） |
+| 被调跨模块 API | `CourseQueryApi`（扩展）、`OrderAccessApi`（新增） | 只经 `course/api`、`order/api` 读课程与支付状态 |
+| 对外跨模块 API | `LearningProfileApi` | 供 M3 推荐只读画像 |
+| Mapper | `LearningEnrollmentMapper`、`LearningChapterProgressMapper`、`LearningRecordMapper`、`LearningSignalMapper`、`UserLearningProfileMapper` | 只访问本模块表 |
+
+**硬约束**：`learning` 禁止注入/导入 `course`、`order` 的 Mapper/Entity，禁止跨模块 JOIN；Controller 不得依赖 Mapper；Entity 不得出 Controller。
+
+### 19.1 通用约定
+
+- 前缀 `/api/v1/learning`（教师概览例外：`/api/v1/courses/{courseId}/learning/overview`）；鉴权 `Authorization: Bearer <token>`；学习数据**仅本人**。
+- 统一响应/分页/时间/错误码沿用 §1.2、§1.3、§1.5、§1.9、§14；金额不涉及。
+- 幂等：选课/进度/记录均幂等，但**不要求** `Idempotency-Key`；进度上报限流 120 次/分钟/用户（§1.7）。
+- 事务：学习写操作全部本地事务；事务内禁止调用 AI/推荐/HTTP；画像聚合在事务提交后。
+
+### 19.2 选课/开通学习 `POST /api/v1/learning/courses/{courseId}/enroll`（LEARN-01，登录用户本人）
+
+**请求**：无 body；`courseId` 路径参数。
+
+**响应 200**
+
+```json
+{ "code": 0, "message": "OK",
+  "data": { "enrollmentId": 70001, "courseId": 20001, "courseTitle": "Java 后端实战",
+            "entitlementSource": "PURCHASE", "totalChapters": 12,
+            "status": "NOT_STARTED", "progressPercent": 0,
+            "enrolledAt": "2026-12-01T10:00:00+08:00" },
+  "traceId": "..." }
+```
+
+**规则**
+
+- 开通资格：存在 `PAID` 订单 **或** 免费课程（`priceCent=0` 且上架）；否则 `403`（3003）。
+- 课程不存在 → 3001；免费课未上架 → 3002；**已购但已下架允许开通**（权益优先）。
+- 幂等：`UNIQUE(user_id, course_id)`；重复/并发调用返回**同一学习档案**（200，不报 409）；开通时快照章节总数。
+
+**错误**：`1001`/`2001`/`3001`/`3002`/`3003`。
+
+### 19.3 我的学习列表 `GET /api/v1/learning/courses`（LEARN-05，登录用户本人）
+
+**Query**：`page`（默认 1）、`pageSize`（默认 10，1–100）、`status`（`ALL` 默认 / `NOT_STARTED` / `IN_PROGRESS` / `COMPLETED`）。
+
+**响应 200**
+
+```json
+{ "code": 0, "message": "OK",
+  "data": { "records": [ { "courseId": 20001, "title": "Java 后端实战", "coverUrl": "...",
+                           "totalChapters": 12, "completedChapters": 3, "progressPercent": 34,
+                           "status": "IN_PROGRESS", "lastChapterId": 30003,
+                           "lastChapterTitle": "第 3 章 Spring AOP",
+                           "lastStudiedAt": "2026-12-01T10:05:00+08:00",
+                           "enrolledAt": "2026-12-01T10:00:00+08:00", "completedAt": null } ],
+            "page": 1, "pageSize": 10, "total": 1, "totalPages": 1 },
+  "traceId": "..." }
+```
+
+**规则**：仅本人档案；排序稳定 `lastStudiedAt DESC, id DESC`（空值最后）；课程标题/封面按批量接口补齐，禁止循环跨模块查询（N+1）。
+
+**错误**：`1001`/`1002`/`2001`。
+
+### 19.4 学习详情 `GET /api/v1/learning/courses/{courseId}`（LEARN-05，登录用户本人且已开通）
+
+**响应 200**：课程级字段 + 逐章进度数组（示例仅示意 1 章，实际返回全部章节）。
+
+```json
+{ "code": 0, "message": "OK",
+  "data": { "courseId": 20001, "title": "Java 后端实战", "coverUrl": "...",
+            "totalChapters": 12, "completedChapters": 3, "progressPercent": 34,
+            "status": "IN_PROGRESS", "lastChapterId": 30003,
+            "lastStudiedAt": "2026-12-01T10:05:00+08:00", "completedAt": null,
+            "chapters": [ { "chapterId": 30001, "title": "第 1 章 环境搭建", "sortOrder": 1,
+                            "progressPercent": 100, "status": "COMPLETED", "lastPositionSec": 0,
+                            "lastStudiedAt": "2026-12-01T10:02:00+08:00",
+                            "completedAt": "2026-12-01T10:02:00+08:00" } ] },
+  "traceId": "..." }
+```
+
+**规则**：未开通 → 3003；课程不存在 → 3001；已开通的下架课程仍可读（权益优先）；章节新增时未完成者刷新 `totalChapters` 并重算进度，已完成者保持 100。
+
+**错误**：`2001`/`3001`/`3003`。
+
+### 19.5 上报章节进度 `PUT /api/v1/learning/courses/{courseId}/chapters/{chapterId}/progress`（LEARN-02，登录用户本人且已开通）
+
+**请求**
+
+| 字段 | 类型 | 必填 | 规则 |
+| --- | --- | --- | --- |
+| progressPercent | integer | 是 | 0–100；服务端只取 `max(旧, 新)`，只增不减 |
+| positionSec | integer | 否 | ≥0；播放/阅读位置，后写覆盖（LWW），不参与单调 |
+| durationSec | integer | 否 | 0–3600；本次增量学习秒数，服务端累计并截断异常值 |
+| eventId | string | 否 | ≤64；学习记录去重键 |
+| clientTs | string | 否 | ISO-8601；仅记录/诊断，服务端以接收时间为准 |
+
+**响应 200**
+
+```json
+{ "code": 0, "message": "OK",
+  "data": { "chapter": { "chapterId": 30003, "progressPercent": 60, "status": "IN_PROGRESS",
+                         "lastPositionSec": 320,
+                         "lastStudiedAt": "2026-12-01T10:05:00+08:00", "completedAt": null },
+            "course": { "courseId": 20001, "completedChapters": 3, "totalChapters": 12,
+                        "progressPercent": 34, "status": "IN_PROGRESS", "completedAt": null } },
+  "traceId": "..." }
+```
+
+**幂等语义（核心）**
+
+1. 百分比单调合并：重复/乱序请求不倒退；返回合并后的最新状态。
+2. 状态只前进：`NOT_STARTED → IN_PROGRESS → COMPLETED`；首次达到 100 时置 `COMPLETED` 并记 `completedAt`。
+3. 完成推导：**只有观测到「章节 → COMPLETED」迁移的那一次请求**才使课程 `completedChapters + 1`（并发不重复计数）；全部章节完成 → 课程 `COMPLETED + completedAt`，**不可逆**。
+4. 课程进度 = 章节百分比加权平均：`min(100, round(Σ章节百分比 / totalChapters))`。
+5. 写放大治理：合并后进度/状态无变化且距上次落库 < `learning.progress.min-flush-seconds`（默认 30）→ 不写库、直接返回；学习记录只在落库时写。
+6. 副作用（同事务）：章节进度 + 课程档案 + 学习记录（`eventId` 去重）+ 学习信号 outbox；事务提交后异步聚合画像，聚合失败不影响本次响应（可重放）。
+
+**错误**：`1001`（越界/章节不属于该课程）、`2001`、`3001`（课程/章节不存在）、`3003`（未开通）、`6001`（限流）。
+
+### 19.6 学习记录 `GET /api/v1/learning/courses/{courseId}/records`（LEARN-03，登录用户本人且已开通）
+
+**Query**：`page`/`pageSize`、`recordType`（可选 `START`/`PROGRESS`/`COMPLETE`）。
+
+**响应 200**
+
+```json
+{ "code": 0, "message": "OK",
+  "data": { "records": [ { "recordId": 880001, "chapterId": 30003, "chapterTitle": "第 3 章 Spring AOP",
+                           "recordType": "COMPLETE", "progressPercent": 100, "durationSec": 1200,
+                           "clientTs": "2026-12-01T10:05:00+08:00",
+                           "createdAt": "2026-12-01T10:05:01+08:00" } ],
+            "page": 1, "pageSize": 10, "total": 1, "totalPages": 1 },
+  "traceId": "..." }
+```
+
+**规则**：仅本人该课程；排序 `id DESC`（`createdAt` 同毫秒兜底）；章节标题批量补全，禁止 N+1。
+
+**错误**：`1001`/`1002`/`2001`/`3003`。
+
+### 19.7 继续学习 `GET /api/v1/learning/continue`（LEARN-05，P1，登录用户本人）
+
+**响应 200**：`data: { courseId, title, coverUrl, chapterId, chapterTitle, chapterProgressPercent, courseProgressPercent, lastStudiedAt }`；无学习记录时 `data: null`。
+
+**错误**：`2001`。
+
+### 19.8 课程学习概览 `GET /api/v1/courses/{courseId}/learning/overview`（LEARN-07，P1，TEACHER 本人课程/OPERATOR/ADMIN）
+
+**响应 200**
+
+```json
+{ "code": 0, "message": "OK",
+  "data": { "courseId": 20001, "learnerCount": 128, "completedLearnerCount": 32,
+            "completionRatePercent": 25, "averageProgressPercent": 58,
+            "last7dActiveLearnerCount": 41 },
+  "traceId": "..." }
+```
+
+**规则**：教师只能看本人课程（越权 → 2002）；聚合查询命中 `idx_learning_enrollments_course`；冷门课程返回 0 值。
+
+**错误**：`2001`/`2002`/`3001`。
+
+### 19.9 学习行为画像与推荐（内部契约，非公网接口）
+
+| 项 | 约定 |
+| --- | --- |
+| 信号产生 | 学习写事务内写 `learning_signals`（outbox）；信号类型 `ENROLL`/`CHAPTER_START`/`CHAPTER_PROGRESS`/`CHAPTER_COMPLETE`/`COURSE_COMPLETE` |
+| 聚合 | 事务提交后异步聚合 `user_learning_profiles`（最近课程 ≤20 / 标签权重 / 累计学习秒数 / 完成课程数）；按 `id` 游标 at-least-once、幂等可重放 |
+| 读取方 | M3 推荐通过 `LearningProfileApi.profileOf(userId)` 只读；冷启动返回空画像，走 REC-01 规则回退 |
+| 约束 | 学习链路不调用推荐/`ai-service`；画像失败不回滚学习；画像不存手机号/邮箱等敏感字段；LLM 仍只做 Top-5 重排解释（REC-03） |
+
+### 19.10 版本与实现说明
+
+- 本契约相对 v1.1 为**纯增量**：新增路径、错误码 3003、枚举（只加值）、权限矩阵行、限流行、幂等语义；不修改既有字段/枚举/错误码含义。
+- **OpenAPI 合并**：`docs/openapi/learning-v1.2-draft.yaml` 暂不并入 `v1.yaml`（避免 `OpenApiConsistencyTest` 在未编码时红测）；编码任务完成后合并并删除草案，跑一致性测试转绿。
+- 数据模型与 Flyway 迁移见 `docs/spec/M1.7-learning.md` §6（`V7__learning.sql`）。
+
+---
+
+## 20. 一句话冻结原则
+
+**业务闭环可用且不被 AI 拖垮；学习闭环可追溯、进度幂等、完成不可逆且不依赖 AI；AI 答疑有检索、有引用、有阈值、有兜底；每个失败路径都有确定响应、每个内部调用都有签名、每个异步任务都有终态、每个 breaking change 都有版本与公告。**

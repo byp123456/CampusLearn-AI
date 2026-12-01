@@ -64,4 +64,15 @@ describe('路由角色声明（F6–F9 / AC-FE-09）', () => {
     expect(route?.meta?.requiresAuth).toBe(true)
     expect(route?.meta?.roles).toBeUndefined()
   })
+
+  it('学习模块路由需要登录，且本人可见角色为 STUDENT/TEACHER/OPERATOR/ADMIN（M1.7）', () => {
+    for (const name of ['learning', 'learning-detail']) {
+      const route = routeByName(name)
+      expect(route, `${name} 路由缺失`).toBeTruthy()
+      expect(route?.meta?.requiresAuth).toBe(true)
+      expect(route?.meta?.roles).toEqual(['STUDENT', 'TEACHER', 'OPERATOR', 'ADMIN'])
+    }
+    expect(routeByName('learning')?.path).toBe('learning')
+    expect(routeByName('learning-detail')?.path).toBe('learning/:courseId')
+  })
 })

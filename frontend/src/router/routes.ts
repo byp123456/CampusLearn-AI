@@ -21,6 +21,8 @@ declare module 'vue-router' {
 const ORDER_ROLES: Role[] = ['STUDENT', 'ADMIN']
 /** AI 答疑入口（M2 接入真实能力，当前为占位页）。 */
 const AI_ROLES: Role[] = ['STUDENT', 'TEACHER', 'OPERATOR', 'ADMIN']
+/** 学习模块（M1.7）：登录用户本人均可学习（含教师/运营/管理员本人）。 */
+const LEARNING_ROLES: Role[] = ['STUDENT', 'TEACHER', 'OPERATOR', 'ADMIN']
 
 /**
  * 路由表（F2 底座 + F3–F9 页面）。
@@ -46,6 +48,18 @@ export const routes: RouteRecordRaw[] = [
         name: 'course-detail',
         component: () => import('@/views/course/CourseDetail.vue'),
         meta: { title: '课程详情' }
+      },
+      {
+        path: 'learning',
+        name: 'learning',
+        component: () => import('@/views/learning/LearningList.vue'),
+        meta: { title: '我的学习', requiresAuth: true, roles: LEARNING_ROLES }
+      },
+      {
+        path: 'learning/:courseId',
+        name: 'learning-detail',
+        component: () => import('@/views/learning/LearningDetail.vue'),
+        meta: { title: '学习详情', requiresAuth: true, roles: LEARNING_ROLES }
       },
       {
         path: 'checkout/:courseId',

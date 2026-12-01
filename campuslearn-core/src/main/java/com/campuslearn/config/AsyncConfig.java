@@ -3,6 +3,7 @@ package com.campuslearn.config;
 import org.slf4j.MDC;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.core.task.SimpleAsyncTaskExecutor;
 import org.springframework.core.task.TaskDecorator;
 
@@ -16,6 +17,7 @@ import java.util.concurrent.Executor;
  * 异步任务必须继承提交线程的 traceId，否则链路日志断裂。
  */
 @Configuration
+@EnableAsync
 public class AsyncConfig {
 
     /**
@@ -51,3 +53,4 @@ public class AsyncConfig {
         return executor;
     }
 }
+

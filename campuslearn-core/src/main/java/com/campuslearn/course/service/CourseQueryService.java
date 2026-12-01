@@ -127,6 +127,63 @@ public class CourseQueryService implements com.campuslearn.course.api.CourseQuer
     }
 
     /**
+     * 学习模块课程视图：课程 + 章节 + 标签；不存在 3001（由学习模块决定上架/权益校验）。
+     */
+    @Override
+    public com.campuslearn.course.api.CourseLearningInfo learningCourse(long courseId) {
+        Course course = requireCourse(courseId);
+        List<com.campuslearn.course.api.CourseLearningInfo.ChapterInfo> chapters =
+                chapterMapper.selectList(new LambdaQueryWrapper<CourseChapter>()
+                                .eq(CourseChapter::getCourseId, courseId)
+                                .orderByAsc(CourseChapter::getSortOrder)
+                                .orderByAsc(CourseChapter::getId))
+                        .stream()
+                        .map(chapter -> new com.campuslearn.course.api.CourseLearningInfo.ChapterInfo(
+                                chapter.getId(), chapter.getTitle(),
+                                chapter.getSortOrder() == null ? 0 : chapter.getSortOrder()))
+                        .toList();
+        return new com.campuslearn.course.api.CourseLearningInfo(course.getId(), course.getTitle(),
+                course.getCoverUrl(), course.getStatus() == null ? null : course.getStatus().name(),
+                course.getPriceCent() == null ? 0 : course.getPriceCent(),
+                course.getTeacherId() == null ? 0L : course.getTeacherId(),
+                TagNormalizer.normalize(course.getTags()), chapters);
+    }
+
+    /**
+     * 批量课程摘要（学习列表补标题/封面，避免 N+1）。
+     */
+    @Override
+    public java.util.Map<Long, com.campuslearn.course.api.CourseBrief> courseBriefs(java.util.Collection<Long> courseIds) {
+        if (courseIds == null || courseIds.isEmpty()) {
+            return java.util.Map.of();
+        }
+        java.util.Map<Long, com.campuslearn.course.api.CourseBrief> result = new java.util.LinkedHashMap<>();
+        for (Course course : courseMapper.selectBatchIds(courseIds)) {
+            result.put(course.getId(), new com.campuslearn.course.api.CourseBrief(
+                    course.getId(), course.getTitle(), course.getCoverUrl()));
+        }
+        return result;
+    }
+
+    /**
+     * 批量章节信息（学习记录补章节标题，避免 N+1）。
+     */
+    @Override
+    public java.util.Map<Long, com.campuslearn.course.api.CourseLearningInfo.ChapterInfo> chaptersByIds(
+            java.util.Collection<Long> chapterIds) {
+        if (chapterIds == null || chapterIds.isEmpty()) {
+            return java.util.Map.of();
+        }
+        java.util.Map<Long, com.campuslearn.course.api.CourseLearningInfo.ChapterInfo> result = new java.util.LinkedHashMap<>();
+        for (CourseChapter chapter : chapterMapper.selectBatchIds(chapterIds)) {
+            result.put(chapter.getId(), new com.campuslearn.course.api.CourseLearningInfo.ChapterInfo(
+                    chapter.getId(), chapter.getTitle(),
+                    chapter.getSortOrder() == null ? 0 : chapter.getSortOrder()));
+        }
+        return result;
+    }
+
+    /**
      * 下单用最小课程视图：不存在 3001；未上架 3002（供订单模块跨模块调用）。
      */
     @Override
@@ -227,6 +284,7 @@ public class CourseQueryService implements com.campuslearn.course.api.CourseQuer
         }
     }
 }
+
 
 
 

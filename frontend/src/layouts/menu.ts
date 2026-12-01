@@ -20,6 +20,12 @@ export interface MenuItem {
 
 export const MENU_ITEMS: readonly MenuItem[] = [
   { key: 'courses', label: '课程中心', to: '/courses' },
+  {
+    key: 'learning',
+    label: '我的学习',
+    to: '/learning',
+    roles: ['STUDENT', 'TEACHER', 'OPERATOR', 'ADMIN']
+  },
   { key: 'orders', label: '我的订单', to: '/orders', roles: ['STUDENT', 'ADMIN'] },
   {
     key: 'ai',

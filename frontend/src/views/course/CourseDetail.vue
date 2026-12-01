@@ -1,17 +1,19 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowLeft, ShoppingCart } from '@element-plus/icons-vue'
+import { ArrowLeft, Reading, ShoppingCart } from '@element-plus/icons-vue'
 
 import { fetchCourseDetail } from '@/api/course'
 import { fetchCourseDocuments } from '@/api/courseDocuments'
 import { ApiError, toUserMessage } from '@/api/errors'
+import { enrollCourse, fetchLearningCourseDetail } from '@/api/learning'
 import type { CourseDetail, CourseDocumentVO } from '@/api/types'
 import { COURSE_STATUS_META, DIFFICULTY_LABELS } from '@/config/courseOptions'
 import { useAuthStore } from '@/stores/auth'
 import { formatDateTime } from '@/utils/datetime'
 import { canPreviewInBrowser, fileKind, fileKindLabel, formatFileSize } from '@/utils/file'
-import { notifyInfo, notifyWarning } from '@/utils/feedback'
+import { notifyError, notifyInfo, notifySuccess, notifyWarning } from '@/utils/feedback'
+import { describeLearningError } from '@/utils/learningErrors'
 import { formatPrice } from '@/utils/money'
 
 interface DetailError {
@@ -30,6 +32,11 @@ const error = ref<DetailError | null>(null)
 
 const documents = ref<CourseDocumentVO[]>([])
 const documentsLoading = ref(false)
+
+/** M1.7 学习入口：先 enroll 再跳转学习详情；3003 引导去购买，免费课直接开学。 */
+const enrolled = ref(false)
+const enrollmentKnown = ref(false)
+const enrolling = ref(false)
 
 const courseId = computed(() => {
   const raw = Array.isArray(route.params.id) ? route.params.id[0] : route.params.id
@@ -57,6 +64,24 @@ const documentCount = computed(() => {
 })
 const coverInitial = computed(() => course.value?.title.trim().slice(0, 1).toUpperCase() || 'C')
 const updatedAt = computed(() => formatDateTime(course.value?.updatedAt || course.value?.createdAt))
+const learningButtonLabel = computed(() => {
+  if (!auth.isAuthenticated) {
+    return '登录后学习'
+  }
+  return enrolled.value ? '继续学习' : '开始学习'
+})
+const learningHint = computed(() => {
+  if (!auth.isAuthenticated) {
+    return '登录后可开通学习，进度由服务端按章节幂等合并。'
+  }
+  if (enrolled.value) {
+    return '已开通学习，点击进入学习详情继续上次章节。'
+  }
+  if (enrollmentKnown.value) {
+    return '你尚未开通该课程：免费课程可直接开学，付费课程需先完成购买。'
+  }
+  return '已上架课程可开通学习：免费课程直接开学，付费课程需先完成购买。'
+})
 
 /** 课程预览文档（M1.6）：公开接口，失败不阻塞课程详情展示。 */
 async function loadDocuments(id: number): Promise<void> {
@@ -81,6 +106,82 @@ function documentKindLabel(document: CourseDocumentVO): string {
   return fileKindLabel(fileKind(document.contentType, document.url))
 }
 
+/**
+ * 探测学习档案是否存在：已开通 → 「继续学习」；3003 → 「开始学习」。
+ *
+ * 探测失败不影响课程详情展示（后端学习接口未就绪/网络异常时按未开通渲染）。
+ */
+async function probeEnrollment(id: number): Promise<void> {
+  enrolled.value = false
+  enrollmentKnown.value = false
+  if (!auth.isAuthenticated) {
+    return
+  }
+  try {
+    await fetchLearningCourseDetail(id)
+    if (courseId.value === id) {
+      enrolled.value = true
+      enrollmentKnown.value = true
+    }
+  } catch (error) {
+    if (courseId.value !== id) {
+      return
+    }
+    const info = describeLearningError(error)
+    // 3003 表示未开通（正常展示「开始学习」）；其余错误（未就绪/网络）不打扰用户。
+    enrollmentKnown.value = info.kind === 'ENTITLEMENT'
+    enrolled.value = false
+  }
+}
+
+/**
+ * 学习入口（M1.7）：先 `POST /learning/courses/{courseId}/enroll`（幂等）再跳学习详情。
+ *
+ * - 免费课/已购买：开通成功直接开学；
+ * - 3003 未购买：提示并引导去确认下单页；
+ * - 学习接口未就绪：优雅提示，不影响课程详情与购买主流程。
+ */
+async function handleLearning(): Promise<void> {
+  const current = course.value
+  if (!current) {
+    return
+  }
+  if (!auth.isAuthenticated) {
+    notifyInfo('请先登录后再开始学习')
+    router.push({ name: 'login', query: { redirect: route.fullPath } }).catch(() => undefined)
+    return
+  }
+  if (!isOnShelf.value) {
+    notifyWarning('课程未上架，暂不可开始学习')
+    return
+  }
+  if (enrolling.value) {
+    return
+  }
+
+  const wasEnrolled = enrolled.value
+  enrolling.value = true
+  try {
+    await enrollCourse(current.courseId)
+    enrolled.value = true
+    enrollmentKnown.value = true
+    notifySuccess(wasEnrolled ? '正在进入学习...' : '已开通学习，正在进入...')
+    await router.push({ name: 'learning-detail', params: { courseId: current.courseId } })
+  } catch (error) {
+    const info = describeLearningError(error)
+    if (info.kind === 'ENTITLEMENT') {
+      notifyWarning(info.message)
+      router.push({ name: 'checkout', params: { courseId: current.courseId } }).catch(() => undefined)
+    } else if (info.kind === 'NOT_FOUND' || info.kind === 'OTHER' || info.kind === 'NETWORK') {
+      notifyWarning(`学习功能暂不可用：${info.message}`)
+    } else {
+      notifyError(error)
+    }
+  } finally {
+    enrolling.value = false
+  }
+}
+
 function documentPreviewable(document: CourseDocumentVO): boolean {
   return canPreviewInBrowser(fileKind(document.contentType, document.url))
 }
@@ -99,9 +200,14 @@ async function load(): Promise<void> {
   course.value = null
   documents.value = []
   documentsLoading.value = false
+  enrolled.value = false
+  enrollmentKnown.value = false
   try {
     course.value = await fetchCourseDetail(id)
     void loadDocuments(id)
+    if (course.value.status === 'ON_SHELF') {
+      void probeEnrollment(id)
+    }
   } catch (rawError) {
     const apiError = rawError instanceof ApiError ? rawError : null
     const code = apiError?.code
@@ -301,6 +407,23 @@ watch(courseId, () => void load(), { immediate: true })
         </div>
 
         <aside class="detail-aside">
+          <div v-if="isOnShelf" class="learning-card surface" data-test="learning-entry">
+            <p class="learning-label">学习入口</p>
+            <p class="learning-title">{{ learningButtonLabel }}</p>
+            <el-button
+              class="learning-btn"
+              type="primary"
+              size="large"
+              :icon="Reading"
+              :loading="enrolling"
+              data-test="learning-button"
+              @click="handleLearning"
+            >
+              {{ learningButtonLabel }}
+            </el-button>
+            <p class="learning-hint">{{ learningHint }}</p>
+          </div>
+
           <div class="purchase-card surface">
             <p class="purchase-label">课程价格</p>
             <p class="purchase-price">{{ formatPrice(course.priceCent) }}</p>
@@ -592,6 +715,41 @@ watch(courseId, () => void load(), { immediate: true })
 .detail-aside {
   position: sticky;
   top: 90px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.learning-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 20px 22px;
+  border-color: #bfdbfe;
+  background: linear-gradient(135deg, #eff6ff, #f5f3ff);
+}
+
+.learning-label {
+  color: var(--cl-muted);
+  font-size: 12px;
+}
+
+.learning-title {
+  color: var(--cl-ink);
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.learning-btn {
+  width: 100%;
+  margin-top: 2px;
+}
+
+.learning-hint {
+  color: var(--cl-muted);
+  font-size: 11px;
+  line-height: 1.7;
 }
 
 .purchase-card {

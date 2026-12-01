@@ -558,3 +558,167 @@ export interface AuditLogListParams {
   page: number
   pageSize: number
 }
+
+// ---------------------------------------------------------------------------
+// 学习模块（M1.7，Implements.md §19 / docs/openapi/learning-v1.2-draft.yaml）
+// ---------------------------------------------------------------------------
+
+/** §19 学习状态枚举（章节与课程共用；只前进不后退）。 */
+export const LEARNING_STATUSES = ['NOT_STARTED', 'IN_PROGRESS', 'COMPLETED'] as const
+export type LearningStatus = (typeof LEARNING_STATUSES)[number]
+
+/** 「我的学习」列表状态筛选（`ALL` 表示不筛选，默认值）。 */
+export const LEARNING_STATUS_FILTERS = ['ALL', 'NOT_STARTED', 'IN_PROGRESS', 'COMPLETED'] as const
+export type LearningStatusFilter = (typeof LEARNING_STATUS_FILTERS)[number]
+
+/** §19.6 学习记录类型。 */
+export const LEARNING_RECORD_TYPES = ['START', 'PROGRESS', 'COMPLETE'] as const
+export type LearningRecordType = (typeof LEARNING_RECORD_TYPES)[number]
+
+/** §19.2 学习权来源：免费课 / 已支付订单。 */
+export const ENTITLEMENT_SOURCES = ['FREE', 'PURCHASE'] as const
+export type EntitlementSource = (typeof ENTITLEMENT_SOURCES)[number]
+
+/** §19.2 学习档案（选课/开通学习的响应）。 */
+export interface LearningEnrollment {
+  enrollmentId: number
+  courseId: number
+  courseTitle: string
+  entitlementSource: EntitlementSource
+  totalChapters: number
+  status: LearningStatus
+  progressPercent: number
+  enrolledAt: string
+}
+
+/** §19.4 章节级进度（学习详情 `chapters[]` 元素）。 */
+export interface LearningChapterProgress {
+  chapterId: number
+  title: string
+  sortOrder: number
+  progressPercent: number
+  status: LearningStatus
+  lastPositionSec: number
+  lastStudiedAt?: string | null
+  completedAt?: string | null
+}
+
+/** §19.3 我的学习列表项。 */
+export interface LearningCourseSummary {
+  courseId: number
+  title: string
+  coverUrl?: string | null
+  totalChapters: number
+  completedChapters: number
+  progressPercent: number
+  status: LearningStatus
+  lastChapterId?: number | null
+  lastChapterTitle?: string | null
+  lastStudiedAt?: string | null
+  enrolledAt: string
+  completedAt?: string | null
+}
+
+/** §19.4 学习详情：课程级进度 + 章节目录/逐章进度。 */
+export interface LearningCourseDetail {
+  courseId: number
+  title: string
+  coverUrl?: string | null
+  totalChapters: number
+  completedChapters: number
+  progressPercent: number
+  status: LearningStatus
+  lastChapterId?: number | null
+  lastStudiedAt?: string | null
+  completedAt?: string | null
+  chapters: LearningChapterProgress[]
+}
+
+/** §19.3 我的学习列表 Query。 */
+export interface LearningCourseListParams {
+  page: number
+  pageSize: number
+  /** 默认 / 不传表示 ALL */
+  status?: LearningStatusFilter
+}
+
+/** §19.6 学习记录。 */
+export interface LearningRecord {
+  recordId: number
+  chapterId: number
+  chapterTitle?: string | null
+  recordType: LearningRecordType
+  progressPercent: number
+  durationSec: number
+  clientTs?: string | null
+  createdAt: string
+}
+
+/** §19.6 学习记录 Query。 */
+export interface LearningRecordListParams {
+  page: number
+  pageSize: number
+  recordType?: LearningRecordType
+}
+
+/** §19.5 上报章节进度请求体。 */
+export interface LearningProgressRequest {
+  /** 必填 0–100；服务端只取 `max(旧, 新)` */
+  progressPercent: number
+  /** ≥0；播放/阅读位置（后写覆盖） */
+  positionSec?: number
+  /** 0–3600；本次增量学习秒数 */
+  durationSec?: number
+  /** ≤64；学习记录去重键（同一 eventId 只落一条记录） */
+  eventId?: string
+  /** ISO-8601；仅记录/诊断，服务端以接收时间为准 */
+  clientTs?: string
+}
+
+/** §19.5 上报进度响应中的章节快照（仅服务端关心的字段）。 */
+export interface LearningProgressChapterSnapshot {
+  chapterId: number
+  progressPercent: number
+  status: LearningStatus
+  lastPositionSec: number
+  lastStudiedAt?: string | null
+  completedAt?: string | null
+}
+
+/** §19.5 上报进度响应中的课程快照。 */
+export interface LearningProgressCourseSnapshot {
+  courseId: number
+  completedChapters: number
+  totalChapters: number
+  progressPercent: number
+  status: LearningStatus
+  completedAt?: string | null
+}
+
+/** §19.5 上报章节进度响应。 */
+export interface LearningProgressResult {
+  chapter: LearningProgressChapterSnapshot
+  course: LearningProgressCourseSnapshot
+}
+
+/** §19.7 继续学习（P1）：无学习记录时接口 `data` 为 null。 */
+export interface ContinueLearningItem {
+  courseId: number
+  title: string
+  coverUrl?: string | null
+  chapterId: number
+  chapterTitle: string
+  chapterProgressPercent: number
+  courseProgressPercent: number
+  lastStudiedAt?: string | null
+}
+
+/** §19.8 课程学习概览（P1，教师本人/OPERATOR/ADMIN）。 */
+export interface CourseLearningOverview {
+  courseId: number
+  learnerCount: number
+  completedLearnerCount: number
+  completionRatePercent: number
+  averageProgressPercent: number
+  last7dActiveLearnerCount: number
+}

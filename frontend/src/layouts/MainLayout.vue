@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, type Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowDown, ChatDotRound, Document, List, Notebook, Reading, SwitchButton, Tickets, User } from '@element-plus/icons-vue'
+import { ArrowDown, ChatDotRound, Collection, Document, List, Notebook, Reading, SwitchButton, Tickets, User } from '@element-plus/icons-vue'
 
 import { ROLE_LABELS } from '@/config/courseOptions'
 import { useAuthStore } from '@/stores/auth'
@@ -14,6 +14,7 @@ const router = useRouter()
 
 const MENU_ICONS: Readonly<Record<string, Component>> = {
   courses: Reading,
+  learning: Collection,
   orders: Tickets,
   ai: ChatDotRound,
   'admin-courses': Notebook,
@@ -69,6 +70,14 @@ function handleCommand(command: string | number | object): void {
       <nav class="header-nav" aria-label="主导航">
         <router-link class="header-link" :class="{ 'is-active': route.path.startsWith('/courses') }" to="/courses">
           课程中心
+        </router-link>
+        <router-link
+          v-if="auth.isAuthenticated"
+          class="header-link"
+          :class="{ 'is-active': route.path.startsWith('/learning') }"
+          to="/learning"
+        >
+          我的学习
         </router-link>
         <router-link
           v-if="auth.hasAnyRole(['STUDENT', 'ADMIN'])"
@@ -137,8 +146,8 @@ function handleCommand(command: string | number | object): void {
 
         <div class="aside-note">
           <p class="aside-note-title">当前阶段</p>
-          <p>M1.6 前端：个人资料 · 角色权限 · 文件上传 · 课程资料。</p>
-          <p class="aside-note-muted">AI 答疑（M2）当前为占位页；审计日志接口待后端提供。</p>
+          <p>M1.7 前端：我的学习 · 章节进度（幂等上报）· 学习记录 · 教师学习概览。</p>
+          <p class="aside-note-muted">进度以服务端合并为准（只前进不后退）；AI 答疑（M2）仍为占位页。</p>
         </div>
       </aside>
 
@@ -152,7 +161,7 @@ function handleCommand(command: string | number | object): void {
     </div>
 
     <footer class="app-footer">
-      <span>CampusLearn AI · 前端 M1.5/M1.6（F1–F9 + 资料/上传/课程文档）</span>
+      <span>CampusLearn AI · 前端 M1.5/M1.6/M1.7（课程/订单/资料/学习）</span>
       <span class="footer-dot" aria-hidden="true">·</span>
       <span>前端路由仅做体验层权限，最终以服务端 401/403 为准</span>
     </footer>

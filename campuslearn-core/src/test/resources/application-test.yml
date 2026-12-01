@@ -27,3 +27,8 @@ app:
   order:
     expire-scan-initial-ms: 3600000
 
+  learning:
+    progress:
+      min-flush-seconds: 0
+    profile-replay-initial-ms: 3600000
+

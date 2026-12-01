@@ -67,6 +67,9 @@ mybatis-plus:
       id-type: auto
 
 app:
+  learning:
+    progress:
+      min-flush-seconds: ${LEARNING_PROGRESS_MIN_FLUSH_SECONDS:30}
   network:
     trust-forwarded-for: ${TRUST_FORWARDED_FOR:false}
   oss:
@@ -82,6 +85,7 @@ app:
     login-per-minute: ${RATE_LIMIT_LOGIN_PER_MINUTE:5}
     register-per-hour: ${RATE_LIMIT_REGISTER_PER_HOUR:10}
     admin-writes-per-minute: ${RATE_LIMIT_ADMIN_PER_MINUTE:30}
+    learning-progress-per-minute: ${RATE_LIMIT_LEARNING_PROGRESS_PER_MINUTE:120}
   session:
     ttl-seconds: ${SESSION_TTL_SECONDS:7200}
   cors:
@@ -92,6 +96,7 @@ app:
 logging:
   level:
     root: INFO
+
 
 
 

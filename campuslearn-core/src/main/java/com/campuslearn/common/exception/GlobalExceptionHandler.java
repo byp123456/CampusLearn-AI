@@ -13,7 +13,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.MessageSourceResolvable;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.BindException;
@@ -311,6 +310,7 @@ public class GlobalExceptionHandler {
         return firstDot >= 0 ? propertyPath.substring(firstDot + 1) : propertyPath;
     }
 }
+
 
 
 

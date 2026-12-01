@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { Role } from '@/api/types'
-import { resolveRouteAccess, type GuardAuthState } from './guard'
+import { resolveRouteAccess, type GuardAuthState, type RouteAccessMeta } from './guard'
 
 const guest: GuardAuthState = { isAuthenticated: false, role: 'GUEST' }
 const student: GuardAuthState = { isAuthenticated: true, role: 'STUDENT' }
@@ -72,5 +72,35 @@ describe('路由守卫角色矩阵', () => {
     expect(
       resolveRouteAccess({ fullPath: '/login', meta: { guestOnly: true } }, auth('GUEST', false))
     ).toBe(true)
+  })
+})
+
+describe('学习模块路由守卫矩阵（M1.7）', () => {
+  const learningMeta: RouteAccessMeta = {
+    requiresAuth: true,
+    roles: ['STUDENT', 'TEACHER', 'OPERATOR', 'ADMIN']
+  }
+
+  it('游客访问 /learning 与学习详情 → 登录页并带 redirect', () => {
+    for (const path of ['/learning', '/learning/20001']) {
+      expect(resolveRouteAccess({ fullPath: path, meta: learningMeta }, guest)).toEqual({
+        path: '/login',
+        query: { redirect: path }
+      })
+    }
+  })
+
+  it('STUDENT/TEACHER/OPERATOR/ADMIN 本人均可进入学习页', () => {
+    for (const role of ['STUDENT', 'TEACHER', 'OPERATOR', 'ADMIN'] as const) {
+      for (const path of ['/learning', '/learning/20001']) {
+        expect(resolveRouteAccess({ fullPath: path, meta: learningMeta }, auth(role))).toBe(true)
+      }
+    }
+  })
+
+  it('GUEST/INTERNAL 角色未登录或未授权时被拒/跳登录', () => {
+    expect(
+      resolveRouteAccess({ fullPath: '/learning', meta: learningMeta }, auth('INTERNAL'))
+    ).toEqual({ path: '/403' })
   })
 })

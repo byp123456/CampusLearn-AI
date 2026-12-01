@@ -20,6 +20,7 @@
 | 选型 | `TECH_STACK.md` | 版本锁定 |
 | 需求规格 | `CampusLearn_AI_PRD.md` | 功能/非功能验收口径 |
 | 接口契约 | `Implements.md` + `docs/openapi/v1.yaml` | 字段级单一事实源（OpenAPI 随 M1 落地） |
+| 接口契约草案（未编码模块） | `docs/openapi/*-draft.yaml`（当前：`learning-v1.2-draft.yaml`） | **不得并入 `v1.yaml`**：`OpenApiConsistencyTest` 对 yaml 与实际路由双向校验，未编码时并入会红测；实现落地时合并并删除草案 |
 | 环境事实 | `docs/00-environment.md` | 命令、端口、既有决策 |
 | 阶段 Spec | `docs/spec/Mx-*.md` | 目标/边界/验收 |
 | TDD 计划 | `docs/plan/Mx-*.md` | 任务、依赖、写作用域 |
@@ -97,10 +98,16 @@ $ <命令原文>
 | M0 底座 | `docs/spec/M0-core.md` v0.3 | `docs/plan/M0-tdd.md` | ✅ 完成（12 commits，HEAD `3e445e7`，60 tests） | ✅ G4 R3 PASS（60 tests，HEAD `3e445e7`） | ✅ G5 R3 终审：接受 D-M0-10 残余后可进审批 | ✅ 人类 G7 已批准发布（2026-11-30，接受 D-M0-10 残余） | **已发布，进入 M1** |
 | M1 业务闭环 | `docs/spec/M1-business.md` | `docs/plan/M1-tdd.md` | 🚧 M1 后端（160 tests）与前端 F1–F9（185 tests）功能完成；限流/EXPLAIN/审计查询已补；剩余契约测试矩阵、OpenAPI、M1 独立验证与审查门禁 | - | - | ✅ 已批准（RED-04 D-M1-03 专项已批） | 进行中 |
 | M1.5 前端（Web） | `docs/spec/FE-mvp.md` | `docs/plan/FE-tdd.md` | ✅ F1–F9 完成（185 tests，生产构建无 mock-pay） | - | - | ✅ 已批准 | 功能完成，待门禁 |
-| M1.6 资料/权限/文件 | `docs/spec/M1.6-profile-role-upload.md` | `docs/plan/M1.6-tdd.md` | ✅ 后端+前端完成（175/233 tests，OSS 真实上传） | - | - | ✅ 用户已批准（2026-12-01） | 🚧 G4 FAIL / G5 BLOCK → 已修复，待复跑 |
+| M1.6 资料/权限/文件 | `docs/spec/M1.6-profile-role-upload.md` | `docs/plan/M1.6-tdd.md` | ✅ 后端+前端完成（202 tests / 233 tests，OSS 真实上传） | - | - | ✅ 用户已批准（2026-12-01） | ✅ **G7 已发布**（2026-12-01 用户批准，接受 A-1～A-6） |
+| M1.7 学习模块 | `docs/spec/M1.7-learning.md` v0.1 | -（待 G1 审批后拆 TDD） | ⏸ **先不动代码**（用户 2026-12-01 要求：先文档与契约） | - | - | ⏳ 待人类审批（D-L-01～10 + 契约 §19） | 文档/契约草案阶段：`Implements.md` §19 + OpenAPI 草案 + PRD/AGENTS/TECH_STACK 已修订 |
 | M2 AI 答疑 | - | - | - | - | - | - | 未开始 |
 | M3 推荐与运营 | - | - | - | - | - | - | 未开始 |
 | M4 硬化 | - | - | - | - | - | - | 未开始 |
+
+
+
+
+
 
 
 

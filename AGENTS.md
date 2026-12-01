@@ -12,7 +12,7 @@ markdown
 ## 1. 项目身份
 
 - **名称**：CampusLearn AI（AI 增强的在线教育/校园服务平台）
-- **架构**：业务单体（用户 / 课程 / 订单，模块间 Java 接口调用） + 独立 `ai-service`（答疑 RAG + 推荐重排）
+- **架构**：业务单体（用户 / 课程 / 订单 / 学习，模块间 Java 接口调用） + 独立 `ai-service`（答疑 RAG + 推荐重排）
 - **语言 / 框架**：Java 21 LTS + Spring Boot 3.3.x
 - **构建**：Maven 3.9+（使用 `./mvnw`，不裸调 `mvn`）
 - **测试**：JUnit 5 + Mockito + Testcontainers（集成测试必须真实中间件，禁止 H2 模拟 MySQL/PG）
@@ -44,6 +44,7 @@ src/main/java/com/campuslearn/
 ├── user/ # 用户模块  
 ├── course/ # 课程模块  
 ├── order/ # 订单模块  
+├── learning/ # 学习模块：选课/章节进度/学习记录/完成状态 + 学习行为画像  
 ├── common/ # 统一返回、异常、工具  
 └── config/ # 全局配置
 
@@ -62,6 +63,10 @@ text
 - **Mapper**：只做数据访问。MyBatis-Plus 能覆盖的 CRUD 不写 XML；复杂查询落回 XML。
 
 - **模块之间**：通过 `Service` 接口调用，**禁止跨模块直接注入对方的 Mapper 或 Entity**。
+
+- **命名（自 `learning` 模块起）**：新增模块 Service 统一「接口 + 实现」分离——接口 `<模块名>Service`，实现 **`<模块名>ServiceImpl`（模块名 + Impl）**，如 `LearningService` / `LearningServiceImpl`；Controller 为 `<模块名>Controller`；跨模块 API 放 `<module>/api/`。存量模块不强制重命名，但**新增类必须遵守**。
+
+- **学习模块边界（M1.7）**：`learning` 只经 `course/api`（`CourseQueryApi`）与 `order/api`（`OrderAccessApi`）获取课程/章节与支付状态；**禁止跨模块 JOIN**。学习链路**不调用 `ai-service`/推荐**：学习行为在同一事务内写 `learning_signals`（outbox），事务提交后异步聚合画像；推荐（M3）只读画像（`LearningProfileApi`）。
   
   ### 3.2 `ai-service`（独立部署，无状态）
 
@@ -138,6 +143,14 @@ text
 
 - 一律使用 `jakarta.*`，**禁止 `javax.servlet` / `javax.validation`**。
 
+### 5.6 学习模块：进度幂等与画像（M1.7）
+
+- **进度幂等**：学习进度更新必须用「`user_id + chapter_id` 唯一索引 + 服务端单调合并」实现幂等——百分比只增不减、状态单向前进、播放位置后写覆盖（LWW）；**禁止**用客户端 `version` 覆盖或允许回退；重复/乱序上报不得报错，返回合并后的最新状态。
+- **完成状态**：章节完成、课程完成**只能由服务端推导**（章节 100% → 完成；全部章节完成 → 课程完成），完成后为历史事实、不可回退；客户端不得直接写 `COMPLETED`。
+- **写放大**：学习进度是高频写；客户端心跳 + 服务端合并落库（默认 ≥30s 或进度/状态变化才写），并配置限流（契约 §1.7）；**禁止每次心跳都写库**。
+- **画像与推荐边界**：学习记录/画像信号必须与学习写操作在**同一事务**内落库（`learning_signals` 本地 outbox）；画像聚合在**事务提交后异步**执行，失败可重放，不回滚学习主链路；**禁止在学习事务内调用推荐或 `ai-service`**。
+- **数据与缓存**：学习数据是个人强一致数据，默认不走缓存；如需缓存必须在契约登记失效策略。学习记录只增不删（用户注销后的合规策略在 M4 处理）。
+
 ---
 
 ## 6. AI 服务专项规则
@@ -163,6 +176,8 @@ text
 - 冷启动阶段：规则 / 标签匹配 + 同专业热门回退。**禁止在没有行为数据时强行上 CF 或 embedding 模型**。
 
 - LLM 只做 Top-5 重排和解释生成，**不进入召回主链路**，**不阻塞推荐主响应**（异步或超时独立控制）。
+
+- **学习行为是推荐的重要信号（M1.7/M3）**：`learning` 模块写画像（最近学习课程 / 标签权重 / 累计时长），推荐只通过 `LearningProfileApi` **只读**画像做召回；**禁止学习主链路同步调用推荐或 `ai-service`**；LLM 仍只做重排解释（REC-03）。
 
 ---
 
@@ -204,6 +219,8 @@ cd ai-service && ./mvnw clean verify
 
 * **新增 public 方法必须有对应单测**；涉及事务、并发、SQL、AI 降级的改动必须有集成测试。
 
+* 学习进度幂等/完成推导/画像 outbox 的改动必须有集成测试：重复与乱序上报、并发完成、未开通 3003、outbox 重放不重复计数。
+
 * 新增或修改查询的 PR 必须贴 `EXPLAIN` 结果。
 
 * **写代码的 Agent 不得审查自己的代码**；审查必须在独立上下文中进行。
@@ -227,6 +244,10 @@ cd ai-service && ./mvnw clean verify
 * 不在无行为数据时上协同过滤或复杂推荐模型。
 
 * 不把 RocketMQ / Prometheus / 完整链路追踪作为起步强依赖（按剩余时间取舍）。
+
+* 不引入 MQ / ES 承载学习记录与画像（MySQL 同库 outbox + 异步聚合已足够）。
+
+* 不在学习链路同步调用 AI/推荐。
 
 * * *
 

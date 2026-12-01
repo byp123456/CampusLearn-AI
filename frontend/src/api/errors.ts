@@ -16,6 +16,8 @@ export const ErrorCodes = {
   USER_FROZEN: 2003,
   RESOURCE_NOT_FOUND: 3001,
   COURSE_NOT_ON_SHELF: 3002,
+  /** §14 / §19.2：未购买/未开通学习（HTTP 403） */
+  LEARNING_NOT_ENTITLED: 3003,
   DUPLICATE_REQUEST: 4001,
   ORDER_STATE_ILLEGAL: 4002,
   IDEMPOTENCY_CONFLICT: 4003,
@@ -41,6 +43,7 @@ export const ERROR_MESSAGES: Readonly<Record<number, string>> = {
   [ErrorCodes.USER_FROZEN]: '账号已被冻结，请联系管理员',
   [ErrorCodes.RESOURCE_NOT_FOUND]: '资源不存在',
   [ErrorCodes.COURSE_NOT_ON_SHELF]: '课程不存在或未上架',
+  [ErrorCodes.LEARNING_NOT_ENTITLED]: '请先购买/开通该课程',
   [ErrorCodes.DUPLICATE_REQUEST]: '重复提交，请勿重复操作',
   [ErrorCodes.ORDER_STATE_ILLEGAL]: '当前状态不允许该操作',
   [ErrorCodes.IDEMPOTENCY_CONFLICT]: '请求冲突，请刷新后重试',
@@ -137,6 +140,11 @@ export class ApiError extends Error {
 
   get isNetworkError(): boolean {
     return this.code === NETWORK_ERROR_CODE
+  }
+
+  /** 未购买/未开通学习（3003，§19.2）。 */
+  get isLearningNotEntitled(): boolean {
+    return this.code === ErrorCodes.LEARNING_NOT_ENTITLED
   }
 
   /** 参数校验明细（如 `username: 长度应为 4–32`），无明细时为 undefined。 */

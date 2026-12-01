@@ -120,3 +120,4 @@ class ContractApiTest {
                 .andExpect(jsonPath("$.traceId").isNotEmpty());
     }
 }
+
