@@ -588,3 +588,293 @@ $ git diff --stat
 **遗留（非阻断）**：R2-O-1～O-7；Lead 提交本证据文件后工作区恢复干净；M1 启动前准备 Docker 以补跑 Testcontainers 全链路。
 
 **基线冻结声明**：本轮 PASS 仅对 `a14396e` 与四条命令执行时的**干净工作区**成立。19:15:51 之后的外部写入（Lead 冒烟证据、G5 Round 2 复审、19:22:50–19:23 的主代码/测试并发改动，含 `GlobalExceptionHandler.java`、`GlobalExceptionHandlerTest.java`、`ApiSmokeTest.java`、`ProbeController.java`、`TimeZoneConfigTest.java`、`ProbeBindRequest.java`）均为**未提交、未验证**的并发改动；其中主代码/测试改动若进入门禁，必须由 G4 在干净 shell 重新全量重跑 `clean compile → test → verify → clean package`，本轮结论不得为其背书。
+
+---
+
+## Round 3（G5 复审后硬化）
+
+> 本轮为 G5 Round 2 复审指出“`HandlerMethodValidationException`/406/缺 query 无测试”后的**最终全量重跑**。Round 1/Round 2 内容保留不动，本文件只追加本节。
+> 口径：`docs/spec/M0-core.md` §5（AC-M0-01～17，含新增 15/16/17）、`AGENTS.md` §5/§7/§8、`docs/plan/M0-tdd.md` §4。
+> 不采信编码/Lead 自述；四条命令均在**独立 pwsh 进程**中重新注入环境后执行；证据为命令回显 + surefire 报告 + 源码/字节码核对。
+
+### R3.0 执行时间与环境
+
+- 执行时间：2026-11-30 19:24:29 ～ 19:31（Asia/Shanghai，UTC+08:00）；四条门禁命令实际窗口 **19:25:01–19:25:53**；附加真实容器复核自 **19:28:54** 起。
+- 执行人：独立验证 Agent（G4 第三轮/最终轮）。
+- 工作区：`C:\Users\byp\Desktop\CampusLearn AI`。
+- 代码基线：`master` @ `3e445e76d613c05a3d0976fbb2e879c456508538`（`[AI] docs: archive round-2 verification and review`），共 **12** 个提交。
+  - Round 2 基线 `a14396e`；其后新增 `78f8e4a`（`[AI] test: close remaining mvc error branches`，6 files，+221/−8）与 `3e445e7`（`[AI] docs: archive round-2 verification and review`，6 files，+454/−5）。
+  - `git diff --stat a14396e..HEAD`：12 files changed，675 insertions(+)，13 deletions(−)，范围与本轮验证对象一致（主代码仅 `GlobalExceptionHandler.java`，其余为测试与文档）。
+- 工作区初始状态：`git status --short --untracked-files=all` **空**、`git diff --stat` **空**（干净基线）。
+- 并发提示：19:30:35–19:31:35（四条命令与真实容器复核之后）出现**外部**文档改写（G5 Round 3 终审与 Lead 文档同步，非 G4），详见 R3.5；代码/测试/pom 无并发改动，构建快照不受影响。
+- 环境注入：每条命令前执行 `. .\scripts\mvn-env.ps1`。
+- 工具链实测：Oracle JDK **21.0.12.1 LTS**；Maven Wrapper **3.9.9**（`distributionType=bin`，Maven home 在工作区 `.mvn-home`）；Git **2.56.0.windows.2**；Windows 11。
+- Docker：**未安装**——`docker --version` → `The term 'docker' is not recognized as a name of a cmdlet...`（Testcontainers 仍按红色门禁项处理，见 R3.6）。
+- 本地仓库：`C:\Users\byp\Desktop\CAMPUS~1\.m2repo`（与 `docs/00-environment.md` §1.2 一致）。
+- 环境偏差：**无新增偏差**；`JAVA_HOME`/`MAVEN_USER_HOME`/`MAVEN_OPTS` 与 §1.2 完全一致。
+
+`.\mvnw.cmd -v`（exit 0）关键回显：
+
+```text
+Apache Maven 3.9.9 (8e8579a9e76f7d015ee5ec7bfcdc97d260186937)
+Maven home: C:\Users\byp\Desktop\CAMPUS~1\.mvn-home\wrapper\dists\apache-maven-3.9.9-bin\33b4b2b4\apache-maven-3.9.9
+Java version: 21.0.12.1, vendor: Oracle Corporation, runtime: D:\JAVA\java\jdk-21_windows-x64_bin\jdk-21.0.12.1
+OS name: "windows 11", version: "10.0", arch: "amd64", family: "windows"
+```
+
+### R3.1 命令证据（命令原文 + 关键回显 + exit code）
+
+#### R3.1.1 `.\mvnw.cmd clean compile`
+
+- **exit code：0**
+- 关键回显：
+
+```text
+[INFO] --- compiler:3.13.0:compile (default-compile) @ campuslearn-core ---
+[INFO] Compiling 17 source files with javac [debug parameters release 21] to target\classes
+[INFO] CampusLearn AI ..................................... SUCCESS [  0.127 s]
+[INFO] campuslearn-core ................................... SUCCESS [  3.268 s]
+[INFO] BUILD SUCCESS
+[INFO] Total time:  3.735 s
+[INFO] Finished at: 2026-11-30T19:25:01+08:00
+```
+
+- 说明：源文件 17 个，与 Round 2 一致；`-parameters` 保留参数名（路径参数日志 `fields=[id]` 依赖它）；无“注解处理器未显式声明”警告。
+
+#### R3.1.2 `.\mvnw.cmd test`
+
+- **exit code：0**
+- 关键回显：
+
+```text
+[INFO] Compiling 18 source files with javac [debug parameters release 21] to target\test-classes
+[INFO] Tests run: 60, Failures: 0, Errors: 0, Skipped: 0
+[INFO] CampusLearn AI ..................................... SUCCESS [  0.001 s]
+[INFO] campuslearn-core ................................... SUCCESS [ 11.847 s]
+[INFO] BUILD SUCCESS
+[INFO] Total time:  12.217 s
+[INFO] Finished at: 2026-11-30T19:25:17+08:00
+```
+
+- 日志中的 `ERROR ... unhandled exception, traceId=...` 是“未知异常 → 7001”用例的**预期**日志；`WARN ... param validation failed`、`handler method validation failed`、`response status exception`、`not acceptable`、`protocol client error` 均为对应用例的预期分支日志，非测试失败。
+
+#### R3.1.3 `.\mvnw.cmd verify`
+
+- **exit code：0**
+- 关键回显：
+
+```text
+[INFO] Tests run: 60, Failures: 0, Errors: 0, Skipped: 0
+[INFO] --- jar:3.4.2:jar (default-jar) @ campuslearn-core ---
+[INFO] Building jar: C:\Users\byp\Desktop\CampusLearn AI\campuslearn-core\target\campuslearn-core-0.1.0-SNAPSHOT.jar
+[INFO] --- spring-boot:3.3.13:repackage (repackage) @ campuslearn-core ---
+[INFO] Replacing main artifact ...campuslearn-core-0.1.0-SNAPSHOT.jar with repackaged archive, adding nested dependencies in BOOT-INF/.
+[INFO] BUILD SUCCESS
+[INFO] Total time:  9.949 s
+[INFO] Finished at: 2026-11-30T19:25:34+08:00
+```
+
+- 无 failsafe/Testcontainers 测试执行（M0 无此类测试，D-M0-04）；命令中**无** `-DskipTests`。
+
+#### R3.1.4 `.\mvnw.cmd clean package`
+
+- **exit code：0**
+- 关键回显：
+
+```text
+[INFO] Tests run: 60, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building jar: C:\Users\byp\Desktop\CampusLearn AI\campuslearn-core\target\campuslearn-core-0.1.0-SNAPSHOT.jar
+[INFO] --- spring-boot:3.3.13:repackage (repackage) @ campuslearn-core ---
+[INFO] Replacing main artifact ...campuslearn-core-0.1.0-SNAPSHOT.jar with repackaged archive, adding nested dependencies in BOOT-INF/.
+[INFO] The original artifact has been renamed to ...campuslearn-core-0.1.0-SNAPSHOT.jar.original
+[INFO] BUILD SUCCESS
+[INFO] Total time:  14.860 s
+[INFO] Finished at: 2026-11-30T19:25:53+08:00
+```
+
+#### R3.1.5 产物与 jar 内容检查
+
+| 产物 | 字节 | 换算 | 时间 |
+| --- | ---: | ---: | --- |
+| `campuslearn-core/target/campuslearn-core-0.1.0-SNAPSHOT.jar` | 24,303,704 | 23.18 MiB | 2026-11-30 19:25:53 |
+| `campuslearn-core-0.1.0-SNAPSHOT.jar.original` | 26,260 | 25.64 KiB | 2026-11-30 19:25:52 |
+
+- `jar tf` 实测：**202** 个条目；`BOOT-INF/lib/` **40** 个运行时 jar；`smoke|Probe|MockMaker|mockito|src/test` 命中 **0**（测试专用 `ProbeController`/`ProbeBindRequest` 未进入生产包）。
+- `target/`、`.m2repo/`、`.mvn-home/` 均被 `.gitignore` 忽略。
+
+#### R3.1.6 真实容器附加复核（非四条门禁命令，独立执行）
+
+> 触发原因：本轮新增 406 空体决策 D-M0-09 与 `ResponseStatusException` 映射，需在 MockMvc 之外独立确认；同时再次验证 Round 2 的 `/error`、未知路径结论在当前 HEAD 仍成立。**不采信** `docs/evidence/M0-lead-http-smoke.md` 的自述结论。
+
+- 命令：`java -jar campuslearn-core/target/campuslearn-core-0.1.0-SNAPSHOT.jar --server.port=18083`（后台运行；`Tomcat started on port 18083`，`Started CampusLearnApplication in 2.789 seconds`，Tomcat 10.1.42）。
+- 请求结果（`Invoke-WebRequest -SkipHttpErrorCheck`；复核后已停止进程）：
+
+| 场景 | HTTP | 关键响应 | `X-Trace-Id` 头 |
+| --- | ---: | --- | --- |
+| `GET /actuator/health/liveness` | 200 | 15 B（`{"status":"UP"}`） | 生成值 |
+| `GET /actuator/health/readiness` | 200 | 285 B（含组件明细） | 生成值 |
+| `GET /api/v1/not-exists` | 404 | `code=3001`，`traceId=5668c3c69c50445b` | 生成值 |
+| `GET /api/v1/not-exists` + `X-Trace-Id: 0123456789abcdef` | 404 | body `traceId=0123456789abcdef` | `0123456789abcdef`，头=体 |
+| `GET /error` | 500 | `{"code":7001,"message":"服务内部异常，请稍后重试","data":null,"traceId":"b5781fcac99c44fe"}` | 生成值 |
+| `GET /error` + `X-Trace-Id: abcdef1234567890` | 500 | body `traceId=abcdef1234567890` | `abcdef1234567890`，头=体 |
+| `POST /actuator/health/liveness`（405 场景） | 400 | `{"code":1001,"message":"请求方式或内容类型不受支持","data":null,...}` | 生成值 |
+| `GET /actuator/health/liveness` + `Accept: application/xml`（406 场景） | **406** | **body 长度 0（空体）** | 生成值 |
+| `GET /test/probe/ok`（测试探针） | 404 | `code=3001`（探针未进入生产包） | 生成值 |
+
+- 停止后复核：`PORT_18083_LISTENING=False`、`NO_JAVA_PROCESS`，无残留监听/进程。
+- 结论：真实 Tomcat 下未知路径 3001/404、`/error` 统一体 7001/500、traceId 头体一致、405→1001/400、**406 空体**均成立；与 MockMvc 用例结论一致。
+
+### R3.2 测试计数（surefire 实测，未预设）
+
+> 来源：`campuslearn-core/target/surefire-reports/*.txt`，15 份报告时间戳 **19:25:45–19:25:52**，与本次 `clean package` 一致（`clean` 已清除旧报告）。
+
+| 指标 | 实测 |
+| --- | ---: |
+| 测试类 | **15** |
+| 测试方法总数 | **60** |
+| Failures | **0** |
+| Errors | **0** |
+| Skipped | **0** |
+| 磁盘 `src/test/**/*Test.java` 数量 | 15（与报告一致；另有 3 个测试支撑类 `ProbeController`/`ProbeRequest`/`ProbeBindRequest`，共 18 个测试源文件） |
+| 对照 Round 2 | 53 → **60**（+7 个用例；测试类 14 → 15） |
+| `@Disabled` / `@Ignore` / assumptions | 0 |
+
+逐类明细（surefire `.txt` 逐份解析）：
+
+| # | 测试类 | 测试数 | 失败/错误/跳过 | 本轮变化 |
+| ---: | --- | ---: | --- | --- |
+| 1 | `com.campuslearn.architecture.ArchitectureTest` | 10 | 0/0/0 | 不变 |
+| 2 | `com.campuslearn.architecture.ModuleStructureTest` | 1 | 0/0/0 | 不变 |
+| 3 | `com.campuslearn.common.api.ApiResponseTest` | 3 | 0/0/0 | 不变 |
+| 4 | `com.campuslearn.common.error.ErrorCodeTest` | 2 | 0/0/0 | 不变 |
+| 5 | `com.campuslearn.common.exception.BizExceptionTest` | 2 | 0/0/0 | 不变 |
+| 6 | `com.campuslearn.common.exception.GlobalExceptionHandlerTest` | 4 | 0/0/0 | +1（ConstraintViolation 脱敏） |
+| 7 | `com.campuslearn.common.trace.TraceContextTest` | 3 | 0/0/0 | 不变 |
+| 8 | `com.campuslearn.common.trace.TraceIdFilterTest` | 4 | 0/0/0 | 不变 |
+| 9 | `com.campuslearn.common.util.LogMaskerTest` | 4 | 0/0/0 | 不变 |
+| 10 | `com.campuslearn.config.ApplicationContextTest` | 4 | 0/0/0 | 不变 |
+| 11 | `com.campuslearn.config.AsyncConfigTest` | 3 | 0/0/0 | 不变 |
+| 12 | `com.campuslearn.config.JacksonTimeTest` | 1 | 0/0/0 | 不变 |
+| 13 | `com.campuslearn.config.TimeZoneConfigTest` | 2 | 0/0/0 | **新增类**（+2） |
+| 14 | `com.campuslearn.health.HealthEndpointTest` | 2 | 0/0/0 | 不变 |
+| 15 | `com.campuslearn.smoke.ApiSmokeTest` | 15 | 0/0/0 | +4（缺 query/BindException/ResponseStatusException/406） |
+
+合计：**60 tests / 0 failures / 0 errors / 0 skipped**。
+
+### R3.3 新增分支“真断言”抽查（读源码 + surefire 输出逐条核对）
+
+| # | 分支/用例 | 断言内容 | 运行证据 | 判定 |
+| ---: | --- | --- | --- | --- |
+| 1 | `HandlerMethodValidationException` / `ApiSmokeTest.pathVariableConstraintShouldReturn1001:113-119` | 400、`code=1001`、`errors` 为数组且大小 1 | `ProbeController` **无类级 `@Validated`**（仅 :26 注释），`path/{id}` 的 `@Min(1)` 走 Spring 6.1 内置方法校验；surefire XML `TEST-...ApiSmokeTest.xml:209`：`handler method validation failed, traceId=..., fields=[id]` | **真执行** |
+| 2 | 缺 query / `ApiSmokeTest.missingQueryParameterShouldReturn1001WithField:83-88` | 400、`code=1001`、`errors[*].field` 含 `q` | `GlobalExceptionHandler.handleMissingParameter:129-133` 是 `field=q` 的唯一来源；用例通过 | **真执行** |
+| 3 | `BindException` / `ApiSmokeTest.bindValidationErrorShouldReturn1001WithFields:91-97` | 400、`code=1001`、`errors[*].field` 含 `name` | **无 `bind validation failed` 日志**；surefire XML `ApiSmokeTest.xml:71` 仅 `param validation failed, ..., fields=[name]`。Spring 6.1.21 `ModelAttributeMethodProcessor` 字节码（`javap -c`）在绑定校验失败时 `new org.springframework.web.bind.MethodArgumentNotValidException`（该类 `extends BindException`），由更具体的既有 `MethodArgumentNotValidException` 处理器承接 | **行为通过，新 `BindException` 处理器零执行**（R3-O-1） |
+| 4 | `ResponseStatusException` / `ApiSmokeTest.responseStatusExceptionShouldPreserveHttpStatusAndMapCode:100-104` | 404、`code=3001` | `ProbeController.statusException:63-66` 抛 `ResponseStatusException(NOT_FOUND)`；XML `ApiSmokeTest.xml:213`：`response status exception, traceId=..., status=404` | **真执行** |
+| 5 | 406 / `ApiSmokeTest.notAcceptableShouldReturn406WithoutFallingThroughTo500:107-110` | HTTP 406（不落 500） | `Accept: application/xml`；XML `ApiSmokeTest.xml:217`：`not acceptable, ..., accept=application/json,application/*+json`；`handleNotAcceptable:169-174` 返回 `ResponseEntity.status(406).build()`；真实容器 body 长度 0（R3.1.6） | **真执行**（测试本身只断言状态；空体由真实容器独立证明） |
+| 6 | 时区隔离 / `TimeZoneConfigTest:31-44` | 先把 JVM 默认时区设 UTC 并断言为 UTC，再 `new TimeZoneConfig().initDefaultTimeZone()`，断言翻转为 `Asia/Shanghai`；`clockShouldUseServerZone:41-44` 断言 `Clock` 时区 | `@AfterEach` 恢复原时区（:20-28）；不再依赖本机 OS 已是 +08:00 | **真断言/可隔离** |
+| 7 | ConstraintViolation 脱敏 / `GlobalExceptionHandlerTest.constraintViolationShouldKeepFieldPathAndMaskSensitiveValue:76-94` | 真实 `Validator` 校验 `ProbeBindRequest(password="abc")` → 2 条 violation；直接调用 `handleConstraintViolation`；400、`code=1001`、`hasSize(2)`、`password` 的 `rejectedValue` 为 `null` | 运行日志 `constraint violation, ..., fields=[name, password]`；断言为对象级真断言 | **真断言** |
+
+补充：
+
+- R2-O-7 的 `HandlerMethodValidationException`、406、缺 query 三项在**行为层面**已闭环；`BindException` 新分支的归属问题见 R3-O-1。
+- `ProbeController` 的类级 `@Validated` 已移除（仅注释说明），`ApiSmokeTest` 路径参数用例的 surefire 日志从 Round 2 的 `fields=[id]`（AOP `ConstraintViolationException`）变为 `handler method validation failed ... fields=[id]`，证明新处理器真的被执行。
+
+### R3.4 AC-M0-01～17 判定
+
+| 编号 | 判定 | 本轮证据 |
+| --- | --- | --- |
+| AC-M0-01 构建通过 | **通过** | R3.1.1：`clean compile` exit 0，17 源文件，`BUILD SUCCESS`（19:25:01） |
+| AC-M0-02 单测通过 | **通过** | R3.1.2、R3.2：60 tests / 15 类 / Failures 0 / Errors 0 / Skipped 0 |
+| AC-M0-03 验证通过 | **通过** | R3.1.3：`verify` exit 0，60 tests，0 skipped；R3.5-1 无 `-DskipTests` |
+| AC-M0-04 可打包 | **通过** | R3.1.4/1.5：`campuslearn-core/target/campuslearn-core-0.1.0-SNAPSHOT.jar`，24,303,704 B；`spring-boot:3.3.13:repackage` 成功 |
+| AC-M0-05 统一响应 | **通过** | `ApiSmokeTest:36-47`：`code=0`、`message=OK`、`data.pong=true`、`traceId` 匹配 `^[0-9a-f]{16}$` 且头=体；`ApiResponseTest` |
+| AC-M0-06 参数校验 | **通过** | `ApiSmokeTest:58-72`：400/1001、`errors` 3 项含 name/email/password、password/email 无 `rejectedValue`；`GlobalExceptionHandlerTest:40-54,76-94` |
+| AC-M0-07 异常映射 | **通过** | `ApiSmokeTest:145-152`：未知异常→500/7001、固定文案、body 不含 `db password leaked`/`java.`；`GlobalExceptionHandlerTest:66-73`；实现固定文案不拼接异常/SQL |
+| AC-M0-08 traceId 透传 | **通过** | `ApiSmokeTest:50-55`（入站复用、头=体）、`TraceIdFilterTest` 4 例；真实容器 404/500 响应的 `X-Trace-Id` 头=体（R3.1.6） |
+| AC-M0-09 健康检查 | **通过** | `HealthEndpointTest` 2 例；真实容器 liveness/readiness 均 200（R3.1.6） |
+| AC-M0-10 模块边界 | **通过（附注）** | `ArchitectureTest` 10 条规则全绿、`ModuleStructureTest` 1 例；5 个模块 `package-info.java` 实测存在；附注：6 条规则 `allowEmptyShould(true)` 在 M0 为空集（R3-O-6） |
+| AC-M0-11 时间格式 | **通过（附注）** | `JacksonTimeTest:22-29` 断言 `2026-11-30T10:00:00+08:00` 且不含 `Z` 形式；`TimeZoneConfigTest:31-44` 隔离证明 `TimeZoneConfig` 生效；附注：ArchUnit 时间规则在四包内仍为空集，四包外类型约定登记 D-M0-10/M1 T1.0 |
+| AC-M0-12 无违规 | **通过** | R3.5：无硬编码密钥；`javax.servlet/javax.validation` 0；`BeanUtils.copyProperties` 0；空 catch 0；`.env.local` 未被跟踪 |
+| AC-M0-13 未知路径 | **通过** | `ApiSmokeTest:155-160`：`/api/v1/not-exists` → 404 + `code=3001` + traceId 非空；真实容器同样 404/3001（R3.1.6） |
+| AC-M0-14 文档齐备 | **通过** | `README.md:35-49` 含构建/验证/启动/健康检查命令；本文件存在且 R3.1 含命令回显 |
+| AC-M0-15 协议级 4xx 不落 500 | **通过（附注）** | R3.3：缺 header、缺 query、路径参数约束（`HandlerMethodValidationException`，日志 `fields=[id]`）、405、415、`BindException`（行为 400/1001）、`ResponseStatusException`（404/3001）、406（406 空体）均通过；附注：新 `BindException` 处理器零执行（R3-O-1） |
+| AC-M0-16 `/error` 统一出口 | **通过（附注）** | `ApiSmokeTest:163-169`：`/error` → 500/7001、`data` 不存在、traceId 非空；真实容器 `/error` 500/7001 + 头体一致（R3.1.6）；附注：未构造真实容器 ERROR dispatch 端到端，已登记 D-M0-10/M1 T1.0（R3-O-4） |
+| AC-M0-17 残余项登记 | **通过（登记核实，非代码通过）** | `docs/decisions.md` **D-M0-10**（真实容器 ERROR dispatch、其余绑定异常、四包外时间类型；状态“待人类在 G7 审批确认”）与 `docs/plan/M1-tdd.md` **T1.0**（红/实现/完成判据三项）均已登记；本项只核实“已登记”，不判代码通过（写入期间 D-M0-10 被 Lead 未提交扩展为 R-1～R-5，见 R3.5） |
+
+未通过项：**无**。
+
+### R3.5 纪律扫描与 Git 状态
+
+| # | 检查项 | 方法/范围 | 实测 | 结论 |
+| ---: | --- | --- | --- | --- |
+| 1 | `-DskipTests` / 跳过测试 | 全工作区正则 `skipTests`、`maven.test.skip`、`@Disabled`、`@Ignore`、`assumeTrue`、`Assumptions` | **23 行命中，全部**在 `AGENTS.md`、`CampusLearn_AI_PRD.md`、`Implements.md`、`README.md`、`docs/**` 的禁止/核对说明中；`pom.xml`、`scripts/`、`src/` 中 **0** 处；测试源码无 `@Disabled`/`@Ignore` | **通过** |
+| 2 | `javax.servlet` / `javax.validation` | `campuslearn-core` 全量（含测试） | **0 处**；统一 `jakarta.*` | **通过** |
+| 3 | `BeanUtils.copyProperties` | `campuslearn-core` 全量 | **0 处** | **通过** |
+| 4 | 空 catch | `campuslearn-core/src/main` + `src/test` 正则 `catch\s*\(` | **0 个 catch 块** | **通过** |
+| 5 | 硬编码密钥 | `src/main`、`src/main/resources`、两个 `pom.xml`、`scripts/*.ps1`；扫描 `password/passwd/secret/api-key/token` 赋值、`sk-*`、`AKIA*`、`ghp_*`、`BEGIN ... PRIVATE KEY` | **0 处**；`GlobalExceptionHandler` 中唯一出现的是**敏感字段名集合**（非凭据值） | **通过** |
+| 6 | `.env.local` 未跟踪 | `Test-Path`、`git ls-files --error-unmatch .env.local`、`git check-ignore -v` | 文件存在；`ls-files` exit 1（未跟踪）；`check-ignore` → `.gitignore:16:.env.local` | **通过** |
+| 7 | `synchronized` 包裹远程调用（RED-07） | `campuslearn-core/src/main` 正则 `synchronized` | **1 处，仅注释**（`AsyncConfig.java:15` 说明 RED-07），无代码使用 | **通过（M0 无远程调用）** |
+| 8 | 假测试 | `src/test` 扫 `assertTrue(true)`、`assertThat(true)`、`assertFalse(false)`、`assertNotNull(null)`、`Assume.*` | **0 匹配** | **通过** |
+| 9 | 生成物/测试代码入库 | `git status --short --untracked-files=all`、`.gitignore`、jar 条目 | `target/`、`.m2repo/`、`.mvn-home/` 均被忽略；jar 中 smoke/Probe/mockito/src-test 条目 **0** | **通过** |
+
+Git 状态（验证开始时，即写入本节之前）：
+
+```text
+$ git log --oneline
+3e445e7 [AI] docs: archive round-2 verification and review
+78f8e4a [AI] test: close remaining mvc error branches
+a14396e [AI] docs: record G4/G5 evidence and gate decisions
+aa1653f [AI] fix: enforce offset time types and server zone
+8245b1c [AI] fix: map protocol 4xx to unified 1001 response
+24263f3 [AI] test: enforce module boundaries via archunit
+2ef8243 [AI] feat: enable actuator health and app config
+7541e31 [AI] feat: unify exception and validation errors
+1747803 [AI] feat: propagate trace id to http and logs
+1fc80c0 [AI] feat: add api envelope and error codes
+c888dd7 [AI] chore: bootstrap maven skeleton for Java 21
+881a210 [AI] docs: add project constitution and PRD
+
+$ git status --short --untracked-files=all
+（空）
+
+$ git diff --stat
+（空）
+```
+
+- 工作区在四条命令执行前后**干净**（HEAD `3e445e7`，12 个提交；19:25:53 与真实容器复核后 19:29:30 实测 `git status` 均为空）；`git diff a14396e..HEAD` 仅有预期的主代码/测试/文档 12 个文件。
+- **并发外部写入（非 G4）**：19:30:35–19:31:35（四条命令与真实容器复核之后、本节写入期间）工作区出现 `docs/01-process.md`、`docs/decisions.md`、`docs/evidence/M0-lead-http-smoke.md`、`docs/evidence/self-M0.md`、`docs/plan/M1-tdd.md`、`docs/reviews/M0-review.md`、`docs/spec/M0-core.md` 的未提交修改（G5 Round 3 终审与 Lead 文档同步，见 `M0-review.md` §10）。G4 **未写入、未纳入本轮四条命令结论**；`git status --short -- campuslearn-core pom.xml scripts .mvn` 为空，代码/测试/pom 无并发改动，构建结论不受影响。
+- 写入本节后，G4 唯一写入为 `docs/evidence/M0-verification.md`（待 Lead 按 T0.9 提交）；未修改源码/pom/配置/测试，未移动/删除任何文件。因外部文档改动，工作区最终为 7 个外部 `M` + 本文件 `M`（不干净），需 Lead 一并提交。
+- Round 2 基线冻结声明中列出的 `78f8e4a` 主代码/测试改动已提交，并在本轮干净 shell 全量重跑，Round 2 的“未验证并发改动”限制**已解除**。
+
+### R3.6 红色门禁项与非阻断观察
+
+#### 红色门禁项（登记，不判通过）
+
+| 项 | 判定 | 说明 |
+| --- | --- | --- |
+| Testcontainers 集成链路（MySQL/PostgreSQL） | **不适用（M1 起生效的红色门禁项）** | M0 无 Testcontainers 测试（D-M0-04/B-05）；本机无 Docker（R3.0）；`verify` 无 failsafe 执行。Docker 就绪后必须补跑并回填证据。**不得判为通过。** |
+| `ai-service` 独立构建 | **不适用** | M0 未引入 ai-service（D-M0-01），M2 作为独立 Maven 工程加入。 |
+
+#### 非阻断观察项
+
+| 编号 | 观察 | 建议/去向 |
+| --- | --- | --- |
+| R3-O-1 | **新 `BindException` 处理器零执行**：`bindValidationErrorShouldReturn1001WithFields` 的响应确为 400/1001/`field=name`，但 surefire XML 无 `bind validation failed` 日志，只有 `param validation failed ... fields=[name]`；Spring 6.1.21 `ModelAttributeMethodProcessor` 字节码直接 `new MethodArgumentNotValidException`（该类 `extends BindException`），由更具体的既有处理器承接。`GlobalExceptionHandler:65-69` 在本轮**零执行**，当前 Spring 版本下近乎不可达；`AGENTS.md` §8“新增 public 方法必须有单测”对该方法未满足。行为满足 AC-15，但“新增 BindException 分支已覆盖”的表述不成立 | G7 前二选一：删除该死分支，或补直接调用 `handleBindException(new BindException(bindingResult))` 的单测并保留为防御；同时修正覆盖率表述 |
+| R3-O-2 | **HEAD `3e445e7`** 的 D-M0-10 写“其余 Spring 绑定异常（MissingPathVariable/MissingServletRequestPart/**BindException 之外**的场景）”，而 `M1-tdd.md` T1.0 写“补齐其余绑定异常场景（MissingPathVariable/MissingServletRequestPart/**BindException 的覆盖确认**）”；两处对 BindException 的表述相反。核对此后（19:30:35）Lead 已在工作区**未提交**改写 D-M0-10 为 R-1～R-5 清单，本项在最新工作区已消除；若按 HEAD 归档口径，提交时需确认该改写一并入库 | G7 前以提交后的 D-M0-10 为准；本节 AC-17 判定基于 HEAD 已登记事实 |
+| R3-O-3 | `handleMissingPart`（`MissingServletRequestPartException`）、`handleTypeMismatch`（`MethodArgumentTypeMismatchException`）、`handleUnreadableBody`（`HttpMessageNotReadableException`）仍无直接用例；后两者不在 D-M0-10 的明列清单 | M1 T1.0 补测或显式登记；M1 multipart/`@ModelAttribute` 落地前确认 |
+| R3-O-4 | AC-16 已做端点级 MockMvc + 真实 Tomcat 直接 `/error` 复核，但仍未构造“过滤器/容器抛错 → ERROR dispatch → `/error`”的真实端到端 | 已登记 D-M0-10/M1 T1.0；M1 安全过滤器链接入后补用例 |
+| R3-O-5 | 测试强度细节：路径参数用例只断言 `errors` 大小 1，未断言 `field=id`（日志已证 `fields=[id]`）；406 用例只断言状态 406，未断言空体（真实容器已证 bodyLen=0） | M1 前补 `jsonPath("$.errors[0].field").value("id")` 与 `content().string("")` 断言，防止回归 |
+| R3-O-6 | `ArchitectureTest` 仍有 **6** 条规则 `allowEmptyShould(true)`（:22,27,32,37,74,80），M0 为空集通过；时间守卫仅覆盖 `..dto..`/`..vo..`/`..request..`/`..response..` | 与 G5 S-6 一致；M1 T1.0 在首个 DTO 后收紧并验证非空生效，四包外类型按 D-M0-10 约定 |
+
+### R3.7 结论
+
+**PASS**
+
+依据：
+
+1. 四条验证命令（`clean compile` → `test` → `verify` → `clean package`）在干净 shell 中全部 **exit 0 / BUILD SUCCESS**，命令原文与关键回显见 R3.1；**失败命令：无**。
+2. 测试 **60 个、15 个测试类，Failures=0、Errors=0、Skipped=0**（较 Round 2 +7 个用例、+1 个类）；可执行 jar 24,303,704 B；真实 Tomcat 下未知路径、`/error`、405、406 空体、traceId 头体一致均独立复核通过（R3.1.6）。
+3. AC-M0-01～17 **全部通过**；其中 AC-15 附注“新 BindException 处理器零执行”（行为仍满足）、AC-16 附注“无真实 ERROR dispatch 端到端”、AC-17 为“登记核实（非代码通过，待人类 G7 确认）”。纪律扫描无阻断违规，未发现假断言。
+4. 工作区在四条命令执行前后干净（HEAD `3e445e7`，12 个提交）；`.env.local` 未被跟踪；生产 jar 无测试类残留；G4 唯一写入为本证据文件；写入期间另有外部并发文档改动（G5 Round 3/Lead，见 R3.5），代码/测试/pom 未变，不影响四条命令的 PASS 结论。
+5. Testcontainers 与 ai-service 按规格判“不适用”，其中 Testcontainers 作为 **M1 起生效的红色门禁项**登记，不得视为已通过（R3.6）。
+
+**遗留（非阻断）**：R3-O-1～O-6；其中 R3-O-1（`BindException` 死分支/覆盖率表述）建议在人类 G7 发布审批前处理或明确接受；D-M0-10 仍待人类 G7 确认；M1 启动前准备 Docker 以补跑 Testcontainers 全链路。

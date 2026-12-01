@@ -1,0 +1,29 @@
+spring:
+  datasource:
+    url: ${DB_TEST_URL:jdbc:mysql://127.0.0.1:3306/campuslearn_test?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true}
+    username: ${DB_USER:campuslearn}
+    password: ${DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: 5
+      connection-timeout: 3000
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  data:
+    redis:
+      database: 1
+
+# 测试环境 Redis 不保证常驻，健康检查关闭 Redis 探针，避免 readiness 误报
+management:
+  health:
+    redis:
+      enabled: false
+
+logging:
+  level:
+    com.campuslearn: INFO
+
+app:
+  order:
+    expire-scan-initial-ms: 3600000
+

@@ -285,3 +285,163 @@ G4 R2 的独立命令证据为 `clean compile` / `test` / `verify` / `clean pack
 | 本次写入 | 仅 `docs/reviews/M0-review.md`（本节）；未修改源码/pom/配置/测试，未移动/删除文件，未重跑构建。 |
 
 > 本节保留第 1～8 节原结论不变；复审基线由 `24263f3` 更新为 `a14396e`，M0 是否通过仍由人类按 `docs/01-process.md` G7 决定。
+
+---
+
+## 10. 终审（G5 Round 3）
+
+> 终审 Agent：独立上下文（只读；本次唯一写入本文件）。终审时间：2026-11-30 19:24–19:35（Asia/Shanghai）。
+> 终审基线：`master` @ `3e445e76d613c05a3d0976fbb2e879c456508538`（`3e445e7`，12 个提交；工作区干净，`git status --short --untracked-files=all` 为空）。
+> 审查对象：`78f8e4a`（B-1/B-2 补测 + 主代码）、`3e445e7`（证据/复审归档 + D-M0-09/10 + Spec v0.3），以及 HEAD 当前源码/测试/文档。
+> 证据来源：①当前源码与字节码静态核对（`javap` JDK 21 核对 `spring-web-6.1.21.jar` 异常继承链）；②`campuslearn-core/target/surefire-reports`（15 个类、60 个测试，时间戳 19:25:39–19:25:52，为 **HEAD 上的一次并发运行产物**，非本 Agent 运行）；③已归档的 `docs/evidence/M0-verification.md` Round 2（PASS，53 tests，基线 `a14396e`）；④`docs/evidence/M0-lead-http-smoke.md`。
+> **本 Agent 未重跑任何构建/命令**（任务要求），未修改源码/pom/配置/测试，未移动/删除文件。
+> **Round 3 证据缺口（重要）**：截至 19:29，`docs/evidence/M0-verification.md` 仍停在 Round 2（mtime 19:23:39，即 `3e445e7` 归档版本），**G4 Round 3 尚未落盘**。因此「HEAD 的 60 tests 全绿」目前只有 surefire 产物，没有命令原文与 exit code；本文据此给出的任何"通过"判断都缺少该独立验证证据（见 10.5、10.9）。
+> **并发变更提示**：本节 10.1–10.9 的文档状态快照以 **19:29** 为准。19:30:35–19:30:55，Lead 在工作区**未提交**地改写了 6 个文档（响应 10.7 的 D1–D5），因此 10.7 的部分条目在**当前工作区**已不成立——以 10.10 为准，10.10 只读核对、不改前文结论。
+
+### 10.1 本轮改动摘要（读 diff 核对）
+
+| 提交 | 实质改动 | 字节级核对 |
+| --- | --- | --- |
+| `78f8e4a` | ①`ProbeController` 去掉类级 `@Validated`（并新增 `/query`、`/bind`、`/status` 探针）；②`GlobalExceptionHandler` 由 **11 个 `@ExceptionHandler`（覆盖 14 个异常类型）扩到 15 个（覆盖 17 个异常类型）**，新增 `BindException`、`MissingServletRequestPartException`、`ResponseStatusException` 三个处理器，把 406 从 `handleProtocolClientError` 拆出为独立空体处理器（新增 `handleNotAcceptable`，共 4 个新 public 方法），抽出私有 `fieldErrorItems(BindException)` 复用于 MANVE/BindException，新增私有 `mapHttpStatus(int)`；③新增 `ProbeBindRequest`（`@NotBlank name` / `@Size(min=8) password`）；④新增 `TimeZoneConfigTest`（2 例）与 `constraintViolationShouldKeepFieldPathAndMaskSensitiveValue` | 6 文件 +221/−8；主代码 `GlobalExceptionHandler.java` 现 261 行 |
+| `3e445e7` | 归档 G4 Round 2 证据（+320/−0）、G5 Round 2 复审（+104/−0）、新增 Lead 真实容器冒烟、`decisions.md` +D-M0-09/10、`M1-tdd.md` T1.0 改写、`M0-core.md` AC-15 改写 + AC-17 + v0.3 | 6 文件 +454/−5；两处归档均为纯追加（删除列为 0） |
+
+测试计数：`53 → 60`（+7：`TimeZoneConfigTest` +2、`ApiSmokeTest` 11→15 +4、`GlobalExceptionHandlerTest` 3→4 +1），类数 `14 → 15`，与 surefire 逐类求和**完全吻合**；`@Test` 50 个 + `@ArchTest` 10 个 = 60。全仓 `@Disabled`/`@Ignore`/`-DskipTests`/`maven.test.skip` 均为 0（RED-05 仍遵守）。
+
+### 10.2 B-1 闭环判定
+
+| # | 分支 | 处理器 | 真实覆盖与断言 | 判定 |
+| ---: | --- | --- | --- | --- |
+| 1 | `HandlerMethodValidationException` | `GlobalExceptionHandler.java:91-104` | `ProbeController` 已删类级 `@Validated`（`git grep @Validated` 全仓唯一命中是 `ProbeController:26` 的注释，**无任何类级 `@Validated`**）；`ApiSmokeTest:112-119` `/test/probe/path/0` 断言 400+1001+`errors` 长度 1。**分支证明**：无类级 `@Validated` ⇒ `MethodValidationPostProcessor` 无切点 ⇒ AOP 不可能抛 `ConstraintViolationException`；若内置方法校验未生效则返回 200、若落 `Exception` 兜底则返回 500/7001。故测试通过**只能**由 `HandlerMethodValidationException` 分支产生（排除法，逻辑闭合） | **闭环**（证明为间接式；建议补一条直接单测，见 R-5） |
+| 2 | 缺 query 参数 | `:129-133` | `ApiSmokeTest:82-88` 断言 400+1001 且 `errors[*].field` 含 `q` | **闭环** |
+| 3 | `BindException`（`@ModelAttribute`） | `:65-69`，复用 `fieldErrorItems` | `ApiSmokeTest:90-97` 断言 400+1001+`name`。`javap` 确认 `MethodArgumentNotValidException extends BindException`，两个处理器父子关系明确、无歧义（精确匹配优先） | **闭环**（但 `password` 脱敏断言为**真空**：无参请求下 `@Size` 对 `null` 合法，password 根本不进 `errors`；见 R-5） |
+| 4 | `ResponseStatusException` | `:157-163` | `ApiSmokeTest:99-104`（探针抛 404）断言 404+3001；`mapHttpStatus` 401/403/404/429/422/5xx 分支存在 | **闭环** |
+| 5 | 406 `HttpMediaTypeNotAcceptableException` | `:169-174`（独立处理器，返回 `ResponseEntity<Void>` + 406） | `ApiSmokeTest:106-110`（`Accept: application/xml`）断言 406。**"不落 500"已证**；"空体"（D-M0-09）与 `X-Trace-Id` 响应头**均未断言** | **闭环（不落 500）/ 空体决策未断言** |
+| 6 | 405 | `:190-195` | `ApiSmokeTest:121-126` 断言 400+1001 | **闭环** |
+| 7 | 415 | `:190-195` | `ApiSmokeTest:128-135` 断言 400+1001 | **闭环** |
+| 8 | 缺请求头 | `:135-139` | `ApiSmokeTest:74-80` 断言 400+1001+`X-Probe` | **闭环** |
+| 9 | `MissingServletRequestPartException`（multipart） | `:147-151` | **零测试**：`src/test` 内 `multipart`/`requestPart`/`MissingServletRequestPart` 命中数 = 0。新增 public 方法无对应测试（`AGENTS.md` §8） | **代码已补 / 未闭环（低，M1 上传前）** |
+| 10 | `/error` 出口与 ERROR dispatch | `UnifiedErrorController:21-38`、`TraceIdFilter:46-48` | `ApiSmokeTest:162-169` 是**直接 GET `/error`**（REQUEST dispatch）；`TraceIdFilterTest:50-61` 手工 pre-set attribute（`request.setAttribute`，:53）。真实容器 `sendError` → ERROR dispatch 从未构造。Lead 冒烟文件对"ERROR dispatch 复用 traceId"的结论**越权**（见 10.5） | **代码成立 / 未闭环（已登记 D-M0-10 → T1.0）** |
+| 11 | 异常优先级与兜底 | `Exception` 兜底在 `:209-213` 末尾 | 15 个处理器无重复类型；`ResponseStatusException` 与子类 `HandlerMethodValidationException` 由精确匹配决定（`javap` 确认继承链），不会抢走 HMVE 分支；405/415/缺 header/绑定各自日志类型不同，未发现抢单 | **成立** |
+| 12 | 其他"客户端可修正的 4xx→500" | 未处理 | 仍会落 `Exception`→500/7001 的常见项：`MaxUploadSizeExceededException`/`MultipartException`（**客户端可触发**，M1 课件上传必经）、`MissingPathVariableException`、`MissingRequestCookieException`、`ErrorResponseException` 基类（非 `ResponseStatusException` 子类）、`AsyncRequestTimeoutException`。M0 无 multipart/cookie/async 触发点 | **残余（见 R-2）** |
+
+**B-1 终审判定：M0 可达范围内已闭环。** 第 1 轮所列"5 类标准 4xx 全部 500"的阻断事实已消除：12 项中 8 项有真实端到端断言并通过，1 项（HMVE）由"去 `@Validated` + 排除法"闭合，1 项（multipart）代码已补但无测试，1 项（ERROR dispatch）属容器/过滤器层、已登记。第 12 项（multipart 体积/格式异常）是**新识别**的 M1 触发点，不属 M0 范围。
+
+### 10.3 B-2 闭环判定
+
+| 检查项 | 结论 | 证据 |
+| --- | --- | --- |
+| `TimeZoneConfig` 隔离证明 | **方法级已闭环** | `TimeZoneConfigTest:30-38` 先把 `TimeZone.setDefault(UTC)` 并断言生效（:32-33），再调 `initDefaultTimeZone()` 并断言翻转为 `Asia/Shanghai`（:35-37）——**这是真隔离证明**，不再依赖"本机恰好是 +08:00"。`clockShouldUseServerZone:40-44` 补了原先零覆盖的 `Clock` |
+| 上下文级生效 | **仍未证明（低）** | 测试用 `new TimeZoneConfig()` 直调包级 `@PostConstruct` 方法，**不经过 Spring**；`ApplicationContextTest:41-45` 的断言在本机（OS 已是 +08:00）依然无法区分"配置生效"与"本就如此"。缺"JVM 起于 UTC → 加载 Spring 上下文 → 断言翻转"这一条 |
+| ArchUnit 时间规则 | **仍为空集（已登记）** | `ArchitectureTest:66-81` 两条规则仅覆盖 `..dto..`/`..vo..`/`..request..`/`..response..`，main 源码无此类 → 空集通过；`allowEmptyShould(true)` 共 **6** 处（4 架构 + 2 时间）。无"违规 fixture 期望失败"的负向用例（ArchUnit 只导入 main，测试内 fixture 无法被检，客观上要等首个真实 DTO） |
+| `LocalDateTime`/`Instant` 实际输出 | **仍无断言（已登记）** | `JacksonTimeTest` 仍只有 1 个用例、payload 仍只有 `record TimePayload(OffsetDateTime time)`；无 `LocalDateTime`/`Instant`/`java.util.Date` 的实际序列化断言 |
+| 四包外类型约定 | **未覆盖（已登记）** | `..controller..` 返回类型、`..api..`/`..model..` 内联 record、`..common..` 均不受规则约束；`LocalDate`/`long` 时间戳/`String` 时间字段也不在 D-M0-08 禁止清单内（契约 §1.9 只约束"时间"，date-only 可辩） |
+| 未知路径 3001 不依赖废弃配置 | **成立** | `application.yml` 无 `spring.mvc.throw-exception-if-no-handler-found`；`ApiSmokeTest:154-160` + Lead 真实容器 404/3001 双重证据 |
+
+**B-2 终审判定：部分闭环，且残余已全部登记。** 相比 Round 2，本轮**实质性**补上了"配置能否推翻非目标时区"这条唯一可隔离的证据，B-2 中"没有任何证据"的部分已消除。剩下的三项（上下文级隔离、ArchUnit 非空生效、非 `OffsetDateTime` 序列化断言）**在 M0 阶段客观上无法完成**：M0 按 Spec 不含任何 DTO/VO，ArchUnit 负向 fixture 无法进 main 包而不污染生产代码。这三项已分别落在 `D-M0-08`、`D-M0-10`、`M1-tdd.md:35-42`（T1.0）三处，属**可接受的技术性残余**。
+
+### 10.4 新代码质量核对
+
+| 检查点 | 结论 |
+| --- | --- |
+| `fieldErrorItems(BindException)` 复用安全性 | **安全**。`javap` 实测 `org.springframework.web.bind.MethodArgumentNotValidException extends org.springframework.validation.BindException implements ErrorResponse`，形参上转型无风险；`getBindingResult()` 语义对两者一致 |
+| 处理器顺序/歧义 | **无问题**。15 个 `@ExceptionHandler` 无重复类型；`HandlerMethodValidationException extends ResponseStatusException extends ErrorResponseException`（`javap` 实测），`ExceptionHandlerMethodResolver` 走"精确匹配 → 深度比较"，子类处理器必定优先，`handleResponseStatus` 不会抢走 HMVE |
+| `mapHttpStatus` 合理性 | **基本合理，但与 `UnifiedErrorController.mapStatus` 分叉**：前者含 `422 → 5001`（对齐 §14），后者只到 401/403/404/429（422 落 1001）。同一语义存在**两份实现且内容不一致**；另外 `ResponseStatusException(405)` 会保留 405 + 1001，与 D-M0-07"405 → 1001 + HTTP 400"不一致（边界场景） |
+| 406 空体（D-M0-09）是否与契约冲突 | **与契约不冲突，但与已批准的 D-M0-07 冲突**。契约 §14 无 406 行、§1.3 只强制 400/422 带 `errors[]`，属留白；但 `decisions.md` D-M0-07 仍写"405/415/**406** → `1001 + HTTP 400`"，`spec/M0-core.md` §2 的 D-M0-07 行同样写 406，两者与新决策**同表共存且相互矛盾**，D-M0-07 未标注被取代（见 10.7-D1）。缓解事实：406 空体仍有 `X-Trace-Id` 响应头（`TraceIdFilter:37` 在链路前段写头），可追溯性未丢 |
+| 日志是否泄露敏感值 | **不泄露**。新增日志只含 `traceId`、`status`、`supportedMediaTypes`、字段名列表；`fieldErrorItems` 打的是 `FieldErrorItem::field`，从不打 `rejectedValue`；`handleResponseStatus` 丢弃 `ex.getReason()`（`"intentional not found"` 未进响应体），比"回显 reason"更安全 |
+| 重复日志 | **轻微**：`handleBindException:67` 先打 `bind validation failed`，随后 `fieldErrorItems:80-83` 再打 `param validation failed, fields=[...]` ⇒ 每条绑定错误 2 条 WARN。仅噪声，不影响行为 |
+| `handleMissingPart` 无测试 | **不满足 `AGENTS.md` §8**（新增 public 方法必须有对应单测）；本轮新增的 4 个 public 处理器中，`handleBindException`/`handleResponseStatus`/`handleNotAcceptable` 有端到端用例，`handleMissingPart` **一条都没有** |
+| 其他小问题 | ①`ProbeBindRequest` 手写 getter/setter（`AGENTS.md` §5.5 要求 Lombok，测试代码同样适用）；②`ProbeController` 的 `import java.util.Map` 与 `import ...RestController` 顺序错乱（纯风格）；③`TimeZoneConfigTest` 修改 JVM 全局默认时区，仅靠 `@AfterEach` 恢复，若将来开 surefire 并行会污染已缓存的 Spring 上下文 |
+| 提交信息与实际改动 | `78f8e4a` 前缀为 `test:` 但改动含**主代码 67 行**（`GlobalExceptionHandler`），审计口径上应记为 `fix:`/`feat:`（`AGENTS.md` §8 要求说明 what/why，未要求 type 精确，故仅登记为过程瑕疵） |
+
+### 10.5 验证证据强度
+
+| 证据 | 可用性 | 说明 |
+| --- | --- | --- |
+| G4 Round 2（`M0-verification.md` R2，已归档） | **不能覆盖 HEAD** | R2.7 明确"基线冻结声明"：`a14396e` + 干净工作区，且写明 19:22–19:23 的并发主代码/测试改动"**未编译、未运行、未纳入本轮结论**"。该文件自 19:23:39 起未再变化，**Round 3 未落盘** |
+| surefire 产物（19:25:39–19:25:52） | **可佐证测试全绿，但不是门禁证据** | 60 tests / 15 classes / 0 fail / 0 error / 0 skip，逐类与源码对应；但缺命令原文、exit code、`git status` 快照，且运行者与轮次无法从仓库确认（`target/` 未入库） |
+| Lead 真实容器冒烟（`M0-lead-http-smoke.md`） | **部分可用，含一处越权结论** | 可用部分：未知路径 404+3001、入站 traceId 透传、liveness 200——与 MockMvc 一致，补足了真实容器差异。**问题**：结论写"容器层错误经 `/error` 统一为 7001/500，且 ERROR dispatch 复用同一 traceId（`TraceIdFilter` request attribute 生效）"，但其表格里唯一的请求是**直接 `GET /error`**（REQUEST dispatch，`ERROR_STATUS_CODE` 缺失走默认 500），**根本没有发生 ERROR dispatch**，request-attribute 复用分支未被该请求触碰；同文件"未覆盖：需要 filter 层主动抛错的场景"已自证矛盾。该结论不得作为 AC-M0-16 的证据，需改写为"仅端点级" |
+| 60 tests 是否覆盖全部新增用例 | **是** | `ApiSmokeTest` 11→15（缺 query/绑定/ResponseStatusException/406）、`GlobalExceptionHandlerTest` 3→4、`TimeZoneConfigTest` 新增 2，合计与 60 吻合；无 skip |
+
+### 10.6 残余清单与处置（终审口径）
+
+| 编号 | 残余 | 级别 | 处置 |
+| --- | --- | --- | --- |
+| R-1 | 真实容器/过滤器 ERROR dispatch 端到端未构造（`/error` 仅端点级；`UnifiedErrorController` 无 422 映射、405 保留原状态与 D-M0-07 不一致） | 中 | **D-M0-10 → M1 T1.0 ①**（人类 G7 确认）；Lead 冒烟结论需改写 |
+| R-2 | `MaxUploadSizeExceededException`/`MultipartException`、`MissingPathVariableException`、`MissingRequestCookieException`、`ErrorResponseException` 基类、`AsyncRequestTimeoutException` 未处理 → 500/7001 | 中 | **D-M0-10 → M1 T1.0 ③**，但 D-M0-10 现有措辞把 `MissingServletRequestPart`/`BindException` 列为"之外"，与实际不符，**需改写成上面这份真实清单** |
+| R-3 | 时间守卫：ArchUnit 两条时间规则空集（`allowEmptyShould` 共 6 处未收紧）+ 四包外类型 + 无 `LocalDateTime`/`Instant` 序列化断言 + 无上下文级时区隔离 | 中 | **D-M0-08 / D-M0-10 → M1 T1.0 ②**（客观上前提是"首个真实 DTO"） |
+| R-4 | 错误响应体的内容协商：仅 406 单独处理；其他错误处理器在 `Accept` 不可满足时会**在处理异常时二次协商失败**（被 `ExceptionHandlerExceptionResolver` 吞掉后原异常无出口），未测试、预期空体或 500 | 低 | **M1 T1.21 契约测试**（或 T1.0 补一条 `Accept: application/xml` × `/api/v1/not-exists` 用例） |
+| R-5 | `HandlerMethodValidationException` 字段路径只取参数名（嵌套 `@Valid` 丢 `items[0].courseId`，N-1）；`handleMissingPart` 零测试；406 空体与 `X-Trace-Id` 未断言；`bind` 用例的脱敏断言真空 | 低 | **M0 内顺手补**（3 处一行级改动）或 **M1 T1.0** |
+
+> 上表 5 条覆盖 B-1/B-2 全部残余；无一条是"M0 可达且会导致错误响应的代码缺陷"。
+
+### 10.7 文档一致性核对
+
+| 编号 | 问题 | 影响 |
+| --- | --- | --- |
+| **D1** | **D-M0-07 与 D-M0-09 相互矛盾**：`docs/decisions.md:27` D-M0-07 仍写"405/415/**406** 统一映射 `1001 + HTTP 400`"，`:30` D-M0-09 写 406 → 空体；`docs/spec/M0-core.md` §2 D-M0-07 行同样保留 406，且**未标注被 D-M0-09 取代** | 决策台账自相矛盾，人类审批时无法判断 406 的最终口径 |
+| **D2** | **D-M0-09 归因错误**：其状态列写"已批准（G5 复审 **N-2** 处理）"，但 N-2 是 `UnifiedErrorController.mapStatus`（405 保留状态/422 缺映射），与 406 空体无关；**N-2 本身仍未修**，且新代码让两份 `mapStatus` 出现"有无 422"的分叉 | 一条"部分修"的建议被误标为已处理 ⇒ 正是"建议项静默消失"的典型 |
+| **D3** | `docs/spec/M0-core.md` §2 决策表**没有 D-M0-09/D-M0-10 两行**（只到 D-M0-08）；D-M0-01～06 仍写"待审批"而 `decisions.md` 写"已批准" | 同 N-5，两个事实源状态不一致 |
+| **D4** | `docs/01-process.md:97` 阶段状态表仍写"M0 完成（**8 commits**，`24263f3`）|🔄 独立验证中|🔄 独立审查中"——实际 12 个提交、HEAD `3e445e7`、G4 R2 已 PASS、G5 R2 已归档。**T0.9 明文要求"Lead 更新 `docs/01-process.md` 阶段状态"** | T0.9 完成判据未满足（文档级） |
+| **D5** | `docs/evidence/self-M0.md:18,33` 仍写 43 tests（实际 60）；`M0-tdd.md:88` 要求的独立 `UnknownPathTest` 仍由 `ApiSmokeTest` 覆盖 | 计数陈旧，属 N-5 未清 |
+| **一致性良好的部分** | AC-M0-15 已改写为"…406 → 空 406（D-M0-09）"、新增 AC-M0-17（残余登记 + 人类 G7）、`M0-core.md` §10 有 v0.3 行、`M1-tdd.md` T1.0 三处守卫与 D-07/D-M0-08/D-M0-10 三处决策双向引用、两个新提交均有正文 | 主干链路（AC ↔ 决策 ↔ M1 任务）是通的，缺的是**冲突清理与状态回填** |
+
+### 10.8 终审结论
+
+| 项 | 结论 |
+| --- | --- |
+| B-1 | **闭环（M0 可达范围内）**：8 项有真实端到端断言，HMVE 以"去 `@Validated` + 排除法"闭合；multipart 处理器无测试、ERROR dispatch 未构造、M1 触发的 multipart 体积/格式异常为已识别残余 |
+| B-2 | **部分闭环**：时区隔离证明已真补上（方法级）；ArchUnit 非空生效 / 四包外类型 / 非 `OffsetDateTime` 断言三项已登记 D-M0-08 + D-M0-10 + T1.0，属 M0 客观不可完成的残余 |
+| 阻断项 | **0/2 完全闭环，但 0 项为"未登记的自由缺口"**：B-1 的代码侧缺陷已消除，剩余均为已登记残余或 M1 触发点 |
+| 新增阻断 | **无** |
+| 是否建议进入人类发布审批 | **可以进入，但需人类显式接受 D-M0-10**；同时本节末尾列的 5 项文档/证据动作应在人类签署前完成（全部为文档级，无需改代码） |
+
+**终审选项（三选一，勾选）**：
+
+- ☐ **建议通过 M0 门禁** —— 不勾选：D1/D2 的决策台账自相矛盾、D4 的 T0.9 状态未回填、G4 Round 3 证据缺失，三处都会让"通过"缺少可复核的口径。
+- ☑ **人类接受 D-M0-10 残余后通过** —— **推荐**。理由：①B-1 的"标准 4xx 全部 500"已在 M0 可达范围内消除，且有 8 条真实端到端断言；②B-2 剩余三项的完成前提是"首个真实 DTO"，M0 按 Spec 不含 DTO，ArchUnit 负向 fixture 客观上无处安放；③所有残余已三处登记（`decisions.md` D-M0-08/10、`M1-tdd.md` T1.0、AC-M0-17），无静默丢失；④本轮无新增代码阻断。
+- ☐ **不通过** —— 不勾选：当前不存在"M0 可达且会导致错误响应"的代码缺陷，判不通过会把文档级问题和已登记残余升级成代码返工。
+
+**通过前必须做的事（全部为文档/证据，5 项，约 30 分钟）**：
+
+1. **消除 D-M0-07 与 D-M0-09 的 406 冲突**：`docs/decisions.md:27` 与 `docs/spec/M0-core.md` §2 的 D-M0-07 行删去 406（或标"406 由 D-M0-09 取代"）。
+2. **修正 D-M0-09 的归因**：状态列改为"已批准（G5 Round 3 R-5 决策；N-2 仍待 M1 T1.0 处理）"，并把 `UnifiedErrorController.mapStatus` 缺 422 显式登记到 T1.0 或当场补 2 行。
+3. **把 D-M0-09/D-M0-10 追加到 `docs/spec/M0-core.md` §2**（避免决策只存在于 `decisions.md`）。
+4. **回填 `docs/01-process.md:97` 阶段状态**（12 个提交 / `3e445e7` / G4 R2 PASS + Round 3 / G5 R3），并把 `self-M0.md` 的 43 tests 改成 60 —— 这是 T0.9 的明文内容。
+5. **改写 `docs/evidence/M0-lead-http-smoke.md` 的 ERROR dispatch 结论**（改为"仅 `/error` 端点级，真实 ERROR dispatch 未构造"），并**归档 G4 Round 3 的全量重跑证据**（否则 HEAD `3e445e7` 没有任何独立验证证据，门禁证据链在 `a14396e` 处断档）。
+
+> 以上 5 项完成后，M0 可按人类 G7 决定发布；代码侧无需返工。
+
+### 10.9 未验证项（显式声明）
+
+- **未重跑构建**：未执行 `clean compile/test/verify/clean package`。60 tests 的数字来自 `campuslearn-core/target/surefire-reports/*.xml`（19:25:39–19:25:52），是**他人并发运行**的产物；我逐类解析 XML 求和并交叉核对 `@Test`/`@ArchTest` 数量，但**不是我的独立运行**。
+- **G4 Round 3 证据未读到**：截至 19:29 `docs/evidence/M0-verification.md` 仍是 Round 2 归档版本；若 Round 3 事后落盘，本文对"证据强度"的判断应以其为准（尤其 60 tests 的命令回显与 exit code）。
+- **未观察 `HandlerMethodValidationException` 的运行期日志**：分支判定依据是"无类级 `@Validated`（全仓 grep）+ `javap` 继承链 + 排除法"，**不是**看到 `handler method validation failed` 日志（surefire XML 未保留 system-out，`.txt` 仅失败时生成）。
+- **未真实复现 R-4**（错误响应体二次内容协商失败）：结论来自 `AbstractMessageConverterMethodProcessor` 与 `ExceptionHandlerExceptionResolver` 的行为推断，未用真实 Tomcat + `Accept: application/xml` × 错误路径实测。
+- **未验证 M1 的 Controller 校验约定**：`AGENTS.md` §3.1 要求 Controller 用类级 `@Validated`（→ AOP `ConstraintViolationException`），而 `ProbeController` 现刻意**不带**该注解（→ 内置 `HandlerMethodValidationException`）。两条分支都有处理器、都有测试，但 **M1 到底走哪条尚未在文档中定论**（列入 R-5，建议首个 Controller 落地时定稿）。
+- **未做运行期时区翻转验证**：`TimeZoneConfigTest` 是方法级隔离证明；未在 `-Duser.timezone=UTC` 启动的 Spring 上下文里验证 `@PostConstruct` 真实生效。
+- **未验证 Testcontainers / MySQL / Redis / pgvector / ai-service**：同第 6 节，M0 不涉及；Testcontainers 仍是 M1 起生效的红色门禁项，不得判通过。
+- **未审 M1 规格**：`docs/spec/M1-business.md`、`M1-tdd.md` 仅就 T1.0 与本报告相关部分做了交叉引用。
+
+### 10.10 并发修正核对（19:30:35–19:30:55，非本 Agent 写入）
+
+> 性质说明：以下 6 个文件的修改**不是我做的**（本 Agent 全程只写了本文件）。我于 19:31:14 用 `git diff` 只读核对，确认它们正好对应 10.7 的 D1–D5 与 10.8 的第 1–5 项。**均为未提交的工作区修改**。
+
+| 10.7 条目 | 当前工作区状态（`git diff` 核对） | 结论 |
+| --- | --- | --- |
+| D1 D-M0-07 与 D-M0-09 的 406 冲突 | `docs/decisions.md` 与 `docs/spec/M0-core.md` §2 的 D-M0-07 均改为"（405/415）…；**406 已由 D-M0-09 取代**" | **已消除** |
+| D2 D-M0-09 归因错误 + N-2 未登记 | D-M0-09 状态改为"已批准（G5 Round 3 R-5 决策）"，正文显式写明"N-2 的 `UnifiedErrorController` 405/422 状态映射对齐**仍未处理**，转 M1 T1.0" | **已修正，且未掩盖未修项** |
+| D3 spec §2 缺 D-M0-09/10；D-M0-01～06 仍"待审批" | §2 已补 D-M0-09/D-M0-10 两行，D-M0-01～06 改为"已批准"，D-M0-02 补"实际落地 3.3.13" | **已对齐** |
+| D4 `01-process.md:97` 阶段状态陈旧 | 改为"M0 … ✅ 完成（12 commits，HEAD `3e445e7`，60 tests）| ✅ G4 R2 PASS（R3 复核中）| ✅ G5 R3 终审：接受 D-M0-10 残余后可进审批 | ⏳ 待人类 G7" | **已回填**（T0.9 内容满足） |
+| D5 `self-M0.md` 43 tests；Lead 冒烟越权结论 | `self-M0.md` 改为"首轮 43 个…；G4 最终轮 60 个"，并加"本文保留首轮记录"说明；`M0-lead-http-smoke.md` 结论改写为"`/error` **端点级**…**并非容器 ERROR dispatch**；真实 sendError 链路未构造，登记 R-1" | **均已修正**；Lead 冒烟的越权结论已自纠 |
+| 10.8-5 之外的残余登记 | `M1-tdd.md` T1.0 的"实现"新增 ④–⑦，逐条对应 **R-1/R-2/R-4/R-5**；`decisions.md` D-M0-10 改写为 R-1～R-5 的完整清单（与本文 10.6 **逐字对应**） | **残余全部落表** |
+
+**核对后仍存在的 4 点（均为低/文档级，不改变 10.8 结论）**：
+
+1. **工作区不干净**：6 个文档 + 本文件共 7 个 `M`（未提交）。`M0-tdd.md` T0.9 的完成判据"工作区干净"当前不满足——需 Lead 提交（建议合成一个 `[AI] docs: ...` 提交）。
+2. **G4 Round 3 证据仍未落盘**（`M0-verification.md` mtime 仍 19:23:39）。`01-process.md` 现已写"G4 R2 PASS（R3 复核中）"，表述准确，但门禁对 HEAD `3e445e7` 的独立验证链仍断档（本文 10.5、10.8-5 保持有效）。
+3. **`M1-tdd.md` T1.0 计数不一致**："实现"已扩到 ①–⑦，但"完成判据"仍写"**三项**守卫有真实覆盖"。建议改为"三项守卫 + R-1/R-2/R-4/R-5 七项有真实覆盖"或明确分阶段判据。另：R-2/R-4/R-5 被写进"实现"而不是"红"，与 `M0-tdd.md` §3.1"先提交失败测试"的 TDD 纪律口径略偏，建议至少把 R-2/R-4 的红测描述前移。
+4. **`decisions.md` D-M0-10 的"待人类在 G7 审批确认"与 `spec/M0-core.md` §2 的"待人类 G7 确认"已一致**；`01-process.md` 的"审查"列把 G5 R3 写成"✅"早于本文件落库，属 Lead 预期性填写——建议提交时保持与本文勾选一致（☑ 人类接受 D-M0-10 残余后通过）。
+
+**对 10.8 终审结论的影响**：**不改变**。勾选仍为 **☑ 人类接受 D-M0-10 残余后通过**。若上述第 1、2 点在人类签署前完成（提交 + G4 R3 证据归档），则 10.8 的"通过前必须做的事"仅剩第 3 点这一处措辞修正，实质上可视为 **☑ 建议通过 M0 门禁**（前提仍是人类接受 D-M0-10）。
+
+> 本节（第 10 节）保留第 1～9 节全部结论与证据不变；终审基线为 `3e445e7`（文档状态快照 19:29，并发修正见 10.10）。M0 是否通过仍由人类按 `docs/01-process.md` G7 决定，本报告只提供判定与待办清单。本次写入仅本文件（`git diff --numstat` 为 `137/0` 之后又追加 10.10，删除列仍为 0）。

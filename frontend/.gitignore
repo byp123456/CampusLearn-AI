@@ -1,0 +1,10 @@
+# 前端本地依赖与产物（根 .gitignore 已覆盖，此处兜底）
+node_modules/
+dist/
+coverage/
+*.local
+*.log
+
+# 编辑器本地文件
+.vscode/
+.idea/

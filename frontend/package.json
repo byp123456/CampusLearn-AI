@@ -1,0 +1,37 @@
+{
+  "name": "campuslearn-frontend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "CampusLearn AI Web 前端（Vue 3 + Vite + Element Plus）",
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "type-check": "vue-tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@element-plus/icons-vue": "2.3.1",
+    "axios": "1.7.9",
+    "element-plus": "2.9.5",
+    "pinia": "2.3.0",
+    "vue": "3.5.13",
+    "vue-router": "4.5.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.13.1",
+    "@vitejs/plugin-vue": "6.0.11",
+    "@vue/test-utils": "2.4.6",
+    "jsdom": "26.0.0",
+    "typescript": "5.9.3",
+    "unplugin-vue-components": "32.1.0",
+    "vite": "8.4.0",
+    "vitest": "4.1.12",
+    "vue-tsc": "3.3.14"
+  }
+}

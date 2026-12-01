@@ -1,3 +1,5 @@
+> 测试策略：单元测试 Mockito；集成/E2E 使用本机真实 MySQL 8.0 + Redis 3.2（D-01/D-M1-07）；Testcontainers 因无 Docker 暂未执行，列为红色门禁项，Docker 就绪后必须补跑并全量复验。
+
 # M1 业务闭环 — TDD 执行计划
 
 > 前置：`docs/spec/M1-business.md` 获批（含 RED-04 专项审批）。按 **失败测试 → 实现 → 通过** 推进。
@@ -38,8 +40,8 @@ T1.23 OpenAPI v1.yaml + 一致性测试
 | --- | --- |
 | 背景 | M0 审查登记 D-07（`mock-maker-subclass` 无法 mock final/record/static）、D-M0-08（时间类型守卫）、D-M0-10（B-1/B-2 残余） |
 | 红 | ① 真实容器 ERROR dispatch 端到端：测试过滤器 `sendError` → `/error` 统一体 + traceId 非空；② 首个真实 DTO 使用 `OffsetDateTime` 并序列化带偏移，误用 `LocalDateTime` 时 ArchUnit 失败；③ 补齐其余绑定异常场景（`MissingPathVariable`/`MissingServletRequestPart`/`BindException` 的覆盖确认） |
-| 实现 | ① 评估恢复 Mockito inline mock maker（需可 self-attach 环境；不可恢复则登记影响）；② 时间守卫在首个 DTO 落地后移除 `allowEmptyShould` 并验证非空生效；③ `scripts/mvn-env.ps1` 机器路径硬编码改为环境变量/文档化，CI 用标准 `./mvnw` |
-| 完成判据 | 三项守卫有真实覆盖；`docs/decisions.md` 更新 D-07/D-M0-10 状态 |
+| 实现 | ① 评估恢复 Mockito inline mock maker（需可 self-attach 环境；不可恢复则登记影响）；② 时间守卫在首个 DTO 落地后移除 `allowEmptyShould` 并验证非空生效；③ `scripts/mvn-env.ps1` 机器路径硬编码改为环境变量/文档化，CI 用标准 `./mvnw`；④ **R-1** 真实容器 ERROR dispatch 端到端（测试过滤器 `sendError` → `/error` 统一体 + traceId）+ `UnifiedErrorController` 422 映射/405 状态口径；⑤ **R-2** `MaxUploadSizeExceededException`/`MultipartException`/`MissingPathVariableException`/`MissingRequestCookieException`/`ErrorResponseException`/`AsyncRequestTimeoutException` 处理器与测试；⑥ **R-4** `Accept: application/xml` × 未知路径内容协商用例；⑦ **R-5** HMVE 嵌套字段路径、`@RequestPart` 缺参用例、406 空体/traceId 断言、`bind` 脱敏断言修正 |
+| 完成判据 | ④～⑦ 全部有真实覆盖或明确删除；Mockito/时区/环境脚本三项守卫闭环；`docs/decisions.md` 更新 D-07/D-M0-10 状态 |
 
 ## 2. 任务卡（每卡含红测 → 实现 → 验证）
 
@@ -220,6 +222,19 @@ T1.23 OpenAPI v1.yaml + 一致性测试
 - 内容：OpenAPI 3.1 覆盖 M1 已实现接口（字段名/必填/枚举对齐契约）；测试用 swagger-parser 校验文件合法，并断言 yaml 中每个 path 存在于 Spring 映射（反之 M1 已实现接口必须在 yaml 中）
 - 判据：契约 §16 单一事实源落地；漂移即测试失败
 
+### T1.24 CORS 白名单 + local 模拟支付接口（前端配套，D-FE-04/05）
+
+- 写作用域：`.../config/CorsConfig.java`、`.../order/controller/MockPayController.java`、`.../order/service/PaymentCallbackService.java`（复用）
+- 红：`CorsConfigTest`（预检 `OPTIONS` 返回允许来源；非白名单来源拒绝）；`MockPayServiceTest`（仅 local profile 存在；调用后订单 PAID、重复调用幂等）
+- 实现：`CORS_ALLOWED_ORIGINS` 配置解析；`@Profile("local")` 模拟支付端点，复用回调服务（不改幂等/唯一索引，RED-04 不触发）
+- 验证：`.\mvnw.cmd test -Dtest='CorsConfigTest,MockPayServiceTest'`
+- 判据：生产 profile 不注册 mock-pay；CORS 默认仅本地前端源
+
+### T1.25 前后端联调契约核对
+
+- 写作用域：`docs/evidence/M1-fe-contract.md`
+- 内容：对 M1 已实现接口逐一 curl/Postman 回显，核对前端 TS 类型字段名、错误码、分页结构；不一致项回改前端或后端并记录
+- 判据：前端 `npm run build` 无类型错误；联调清单逐项打勾
 ## 3. 编码 Agent 纪律（同 M0，另加）
 
 1. D-M1-03 未获 RED-04 审批前，**不得创建 V3 迁移与唯一索引**。
@@ -256,3 +271,8 @@ T1.23 OpenAPI v1.yaml + 一致性测试
 - [ ] EXPLAIN 证据齐备
 - [ ] 审查阻断项清零
 - [ ] 人类发布审批
+
+
+
+
+

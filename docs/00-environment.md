@@ -28,17 +28,21 @@ $env:Path="$env:JAVA_HOME\bin;D:\JAVA\apache-maven-3.9.9\bin;$env:Path"
 
 项目内统一使用 Maven Wrapper（`./mvnw`），不裸调 `mvn`（AGENTS.md §1）。
 
-### 1.2 沙箱导致的构建环境偏差（2026-11-30 实测）
+### 1.2 构建环境（2026-11-30 22:00 更新）
 
-| 偏差 | 现象 | 处置 |
-| --- | --- | --- |
-| 本地仓库不可写 | 全局 `settings.xml` 指向 `D:\JAVA\apache-maven-3.9.9\repository`（沙箱外），写入报 `AccessDeniedException` | 仓库重定向到工作区：`MAVEN_OPTS=-Dmaven.repo.local=C:\Users\byp\Desktop\CAMPUS~1\.m2repo`（短路径规避空格）；`.m2repo/` 已 gitignore |
-| wrapper 发行版缓存不可写 | 默认写 `~/.m2/wrapper`，沙箱拒绝 | `MAVEN_USER_HOME=C:\Users\byp\Desktop\CAMPUS~1\.mvn-home`；`.mvn-home/` 已 gitignore |
-| wrapper 下载器 TLS 受限 | `only-script` 版用 PowerShell 下载 Maven 发行版失败（schannel 凭证错误） | 改用 `bin` 版 wrapper（Java 下载，JVM TLS 正常） |
-| Mockito 无法 self-attach | 沙箱阻断 Attach named pipe，`@SpringBootTest` 触发 MockMaker 初始化失败 | 测试类路径配置 `mock-maker-subclass`（`campuslearn-core/src/test/resources/mockito-extensions/org.mockito.plugins.MockMaker`）；不影响业务代码 |
+当前 DSH 文件策略为 `danger-full-access`，工作区外可读写；**历史上因沙箱限制产生的绕行配置已全部移除**。
 
-一键注入：`. .\scripts\mvn-env.ps1`（设置 JAVA_HOME / MAVEN_USER_HOME / MAVEN_OPTS）。以上均为**本机沙箱特例**，不改项目代码与版本锁定；普通机器/CI 直接 `./mvnw` 即可。
+| 项 | 现状 |
+| --- | --- |
+| Maven 本地仓库 | 全局 `~/.m2/settings.xml` → `D:/JAVA/apache-maven-3.9.9/repository`（含本项目全部依赖） |
+| Maven wrapper 发行版缓存 | 默认 `~/.m2/wrapper`（Maven 3.9.9） |
+| npm 缓存 | 默认全局缓存（`npm` 自身配置），无需项目内 `.npmrc` 或 `npm_config_cache` |
+| 已删除的绕行配置 | 工作区 `.m2repo/`、`.mvn-home/`、`.npm-cache/`、`frontend/.npm-cache/`、`frontend/.npmrc`；`scripts/mvn-env.ps1` 只保留 JDK 21 切换与 `.env.local` 注入；`.gitignore` 同步清理 |
+| 曾遇到的问题（已修复） | 全局仓库中 `mybatis-plus-spring-boot3-starter:3.5.19` 的 POM 下载失败被缓存（`.pom.lastUpdated`），导致传递依赖 `mybatis-plus-spring-boot-autoconfigure` 缺失、启动报 `IdentifierGeneratorAutoConfiguration` 不存在。处理：清全局仓库 `*.lastUpdated` 后 `./mvnw -U` 重下，已补齐 |
+| Mockito | 测试类路径使用 `mock-maker-subclass`（早期沙箱阻断 self-attach 的遗留）；不影响业务代码，M1 T1.0 再评估恢复 inline |
+| 历史证据说明 | `docs/evidence/M0-verification.md`、`self-M0.md`、`FE-self.md` 中出现的 `.m2repo/.mvn-home/npm_config_cache` 是当时环境记录，保留不修改 |
 
+构建命令：`. .\scripts\mvn-env.ps1` → `.\mvnw.cmd clean package`；前端：`cd frontend && npm ci && npm run dev`。
 ## 2. 中间件实况
 
 | 组件 | 端口 | 状态 | 备注 |
@@ -67,9 +71,9 @@ $env:Path="$env:JAVA_HOME\bin;D:\JAVA\apache-maven-3.9.9\bin;$env:Path"
 ### D-01 集成测试策略（2026-11-30，用户确认）
 
 - **决定**：第一阶段及后续集成测试先跑在**本地真实 MySQL 8.0**（3306）的独立测试库上。
-- **约束**：Testcontainers 依赖与容器化测试代码**保留在工程中，不得删除、不得 skip**；测试通过 `spring.datasource.*` 外部化指向本地库执行。
+- **现状纠偏（G5 R-02）**：工程当前**尚未引入** Testcontainers 依赖/容器测试代码；M1 集成与 E2E 全部使用本地真实 MySQL 8.0 + Redis 3.2（`spring.datasource.*` 外部化）。
 - **理由**：AGENTS.md 的实质要求是"禁止用 H2 模拟 MySQL/PG"，本地真实 MySQL 8 满足该实质；Docker 缺失是环境限制而非设计取舍。
-- **收尾条件**：用户装好 Docker 后，必须补跑一次 `./mvnw verify`（Testcontainers 全链路）并回填验证记录。
+- **收尾条件**：Docker 就绪后**新增** Testcontainers 依赖与容器化集成测试并补跑 `./mvnw verify`，回填验证记录；在此之前该缺口为**发布前红色门禁项**（显式登记，不以本地 MySQL 替代声明）。
 - **风险登记**：本地库与容器的排序规则、时区、版本可能不同（如 `utf8mb4_0900_ai_ci`、`serverTimezone`），集成测试若依赖容器默认值需显式固定。
 
 ### D-02 密钥与配置
@@ -97,3 +101,6 @@ $env:Path="$env:JAVA_HOME\bin;D:\JAVA\apache-maven-3.9.9\bin;$env:Path"
 | B-05 | PostgreSQL + pgvector 未安装 | M2 | 待解决（Redis 部分已由 D-04 缓解） |
 | B-06 | 需求/契约文档已入库 | — | 已完成 |
 | B-07 | MySQL 测试库/专用账号 | M1 | **已解决**（2026-11-30） |
+
+
+

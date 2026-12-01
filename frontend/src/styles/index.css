@@ -1,0 +1,445 @@
+/* CampusLearn AI 全局样式：Element Plus + 少量设计变量，不引入第二套 UI 库。 */
+
+:root {
+  color-scheme: light;
+
+  --cl-primary: #2563eb;
+  --cl-primary-dark: #1d4ed8;
+  --cl-primary-soft: #eff6ff;
+  --cl-accent: #7c3aed;
+  --cl-ink: #0f172a;
+  --cl-text: #334155;
+  --cl-muted: #64748b;
+  --cl-border: #e2e8f0;
+  --cl-bg: #f5f7fb;
+  --cl-surface: #ffffff;
+  --cl-radius-lg: 18px;
+  --cl-radius: 12px;
+  --cl-shadow-sm: 0 1px 2px rgb(15 23 42 / 6%), 0 4px 12px rgb(15 23 42 / 4%);
+  --cl-shadow-md: 0 12px 32px rgb(15 23 42 / 8%);
+
+  /* Element Plus 主色对齐品牌色 */
+  --el-color-primary: #2563eb;
+  --el-color-primary-light-3: #6692f1;
+  --el-color-primary-light-5: #92b1f5;
+  --el-color-primary-light-7: #bed0f9;
+  --el-color-primary-light-8: #d3e0fb;
+  --el-color-primary-light-9: #e9effd;
+  --el-color-primary-dark-2: #1e4fbc;
+  --el-border-radius-base: 10px;
+  --el-font-family: 'Inter', 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--el-font-family);
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--cl-text);
+  background: var(--cl-bg);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3,
+h4,
+p {
+  margin: 0;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  font: inherit;
+}
+
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+#app {
+  min-height: 100vh;
+}
+
+/* ------------------------------- 布局与通用块 ------------------------------- */
+
+.page {
+  width: min(1180px, 100%);
+  margin: 0 auto;
+  padding: 28px clamp(16px, 3vw, 32px) 48px;
+}
+
+.page-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.page-title {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--cl-ink);
+}
+
+.page-subtitle {
+  margin-top: 6px;
+  color: var(--cl-muted);
+  font-size: 14px;
+}
+
+.surface {
+  background: var(--cl-surface);
+  border: 1px solid var(--cl-border);
+  border-radius: var(--cl-radius-lg);
+  box-shadow: var(--cl-shadow-sm);
+}
+
+.muted {
+  color: var(--cl-muted);
+}
+
+.text-strong {
+  color: var(--cl-ink);
+  font-weight: 600;
+}
+
+.price {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: #dc2626;
+}
+
+.trace-hint {
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--cl-muted);
+  word-break: break-all;
+}
+
+.trace-hint code {
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: #f1f5f9;
+  font-family: 'JetBrains Mono', Consolas, monospace;
+}
+
+.page-fade-enter-active,
+.page-fade-leave-active {
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+.page-fade-enter-from,
+.page-fade-leave-to {
+  opacity: 0;
+  transform: translateY(4px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-fade-enter-active,
+  .page-fade-leave-active {
+    transition: none;
+  }
+}
+
+/* --------------------------------- 认证页 --------------------------------- */
+
+.auth-page {
+  display: grid;
+  min-height: 100vh;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  background: var(--cl-surface);
+}
+
+.auth-intro {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 22px;
+  padding: 56px clamp(32px, 5vw, 76px);
+  overflow: hidden;
+  color: #e0e7ff;
+  background:
+    radial-gradient(circle at 18% 16%, rgb(124 58 237 / 55%), transparent 42%),
+    radial-gradient(circle at 82% 78%, rgb(37 99 235 / 52%), transparent 46%),
+    linear-gradient(145deg, #0f172a, #172554 62%, #1e1b4b);
+}
+
+.auth-intro::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgb(255 255 255 / 12%) 1px, transparent 1px);
+  background-size: 26px 26px;
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+.auth-brand {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  width: fit-content;
+  color: #fff;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.auth-brand-mark {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border-radius: 13px;
+  background: linear-gradient(135deg, #60a5fa, #a78bfa);
+  color: #0f172a;
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.auth-intro-title {
+  position: relative;
+  z-index: 1;
+  max-width: 520px;
+  color: #fff;
+  font-size: clamp(30px, 3.6vw, 46px);
+  font-weight: 800;
+  line-height: 1.22;
+  letter-spacing: -0.03em;
+}
+
+.auth-intro-copy {
+  position: relative;
+  z-index: 1;
+  max-width: 460px;
+  color: rgb(224 231 255 / 82%);
+  font-size: 15px;
+}
+
+.intro-list {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 12px;
+  margin-top: 8px;
+  max-width: 460px;
+}
+
+.intro-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: rgb(224 231 255 / 88%);
+  font-size: 14px;
+}
+
+.intro-dot {
+  flex: 0 0 auto;
+  width: 7px;
+  height: 7px;
+  margin-top: 8px;
+  border-radius: 50%;
+  background: #93c5fd;
+  box-shadow: 0 0 0 4px rgb(147 197 253 / 16%);
+}
+
+.auth-panel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px clamp(20px, 4vw, 64px);
+  background: var(--cl-bg);
+}
+
+.auth-card {
+  width: min(440px, 100%);
+  padding: 32px;
+  border-radius: 22px;
+  background: var(--cl-surface);
+  border: 1px solid var(--cl-border);
+  box-shadow: var(--cl-shadow-md);
+}
+
+.auth-card.is-wide {
+  width: min(600px, 100%);
+  max-height: calc(100vh - 80px);
+  overflow-y: auto;
+}
+
+.auth-card-header {
+  margin-bottom: 22px;
+}
+
+.auth-card-header h1 {
+  color: var(--cl-ink);
+  font-size: 24px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+
+.auth-card-header p {
+  margin-top: 6px;
+  color: var(--cl-muted);
+  font-size: 13px;
+}
+
+.auth-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 16px;
+}
+
+.auth-form-grid .span-2 {
+  grid-column: span 2;
+}
+
+.auth-submit {
+  width: 100%;
+  height: 44px;
+  margin-top: 4px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.auth-switch {
+  margin-top: 18px;
+  color: var(--cl-muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+.auth-switch a {
+  color: var(--cl-primary);
+  font-weight: 600;
+}
+
+.auth-switch a:hover {
+  text-decoration: underline;
+}
+
+.auth-hints {
+  display: grid;
+  gap: 4px;
+  margin: 2px 0 6px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f8fafc;
+  color: var(--cl-muted);
+  font-size: 12px;
+}
+
+.auth-error-list {
+  margin-bottom: 16px;
+}
+
+.auth-error-list ul {
+  display: grid;
+  gap: 2px;
+  margin-top: 4px;
+}
+
+@media (max-width: 900px) {
+  .auth-page {
+    grid-template-columns: 1fr;
+  }
+
+  .auth-intro {
+    display: none;
+  }
+
+  .auth-panel {
+    min-height: 100vh;
+    padding: 24px 16px;
+  }
+
+  .auth-card.is-wide {
+    max-height: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .auth-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .auth-form-grid .span-2 {
+    grid-column: span 1;
+  }
+}
+
+/* --------------------------------- 错误页 --------------------------------- */
+
+.error-page {
+  display: grid;
+  min-height: 100vh;
+  padding: 24px;
+  place-items: center;
+  background:
+    radial-gradient(circle at 20% 18%, #dbeafe, transparent 38%),
+    radial-gradient(circle at 82% 82%, #ede9fe, transparent 40%),
+    var(--cl-bg);
+}
+
+.error-card {
+  width: min(520px, 100%);
+  padding: 40px 36px;
+  text-align: center;
+}
+
+.error-code {
+  color: transparent;
+  font-size: 72px;
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  background: linear-gradient(135deg, var(--cl-primary), var(--cl-accent));
+  background-clip: text;
+  -webkit-background-clip: text;
+}
+
+.error-card h1 {
+  margin-top: 10px;
+  color: var(--cl-ink);
+  font-size: 22px;
+  font-weight: 750;
+}
+
+.error-desc {
+  margin: 10px auto 22px;
+  max-width: 400px;
+  color: var(--cl-muted);
+  font-size: 14px;
+}
+
+.error-actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}

@@ -3,11 +3,17 @@ package com.campuslearn.common.exception;
 import com.campuslearn.common.api.ApiResponse;
 import com.campuslearn.common.api.FieldErrorItem;
 import com.campuslearn.common.error.ErrorCode;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import com.campuslearn.common.ratelimit.RateLimitExceededException;
 import com.campuslearn.common.trace.TraceContext;
 import com.campuslearn.common.util.LogMasker;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.MessageSourceResolvable;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.BindException;
@@ -194,6 +200,22 @@ public class GlobalExceptionHandler {
         return build(ErrorCode.PARAM_INVALID, "请求方式或内容类型不受支持");
     }
 
+    /**
+     * 限流：429/6001 + Retry-After/X-RateLimit-* 响应头（Implements.md §1.7）。
+     */
+    @ExceptionHandler(RateLimitExceededException.class)
+    public ResponseEntity<ApiResponse<Void>> handleRateLimit(RateLimitExceededException ex) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.add("Retry-After", String.valueOf(ex.getRetryAfterSeconds()));
+        headers.add("X-RateLimit-Limit", String.valueOf(ex.getLimit()));
+        headers.add("X-RateLimit-Remaining", String.valueOf(ex.getRemaining()));
+        headers.add("X-RateLimit-Reset", String.valueOf(ex.getResetEpochSeconds()));
+        log.warn("rate limited, traceId={}, limit={}", TraceContext.currentTraceId(), ex.getLimit());
+        return ResponseEntity.status(ErrorCode.RATE_LIMITED.getHttpStatus())
+                .headers(headers)
+                .body(ApiResponse.fail(ErrorCode.RATE_LIMITED));
+    }
+
     @ExceptionHandler(BizException.class)
     public ResponseEntity<ApiResponse<Void>> handleBizException(BizException ex) {
         log.info("biz exception, traceId={}, code={}, message={}",
@@ -204,6 +226,36 @@ public class GlobalExceptionHandler {
     @ExceptionHandler({NoResourceFoundException.class, NoHandlerFoundException.class})
     public ResponseEntity<ApiResponse<Void>> handleNotFound(Exception ex) {
         return build(ErrorCode.RESOURCE_NOT_FOUND, ErrorCode.RESOURCE_NOT_FOUND.getDefaultMessage());
+    }
+
+    /**
+     * 方法级权限拒绝（@PreAuthorize）→ 403/2002，禁止落入 500/7001。
+     */
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ApiResponse<Void>> handleAccessDenied(AccessDeniedException ex) {
+        log.warn("access denied, traceId={}", TraceContext.currentTraceId());
+        return ResponseEntity.status(ErrorCode.FORBIDDEN.getHttpStatus())
+                .body(ApiResponse.fail(ErrorCode.FORBIDDEN));
+    }
+
+    /**
+     * 上传超过 multipart 限制 → 400/1001（与契约 §14 的 1001↔400 对齐；N-03）。
+     */
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ApiResponse<Void>> handleUploadTooLarge(MaxUploadSizeExceededException ex) {
+        log.warn("upload too large, traceId={}", TraceContext.currentTraceId());
+        return ResponseEntity.status(ErrorCode.PARAM_INVALID.getHttpStatus())
+                .body(ApiResponse.fail(ErrorCode.PARAM_INVALID, "上传文件超过大小限制"));
+    }
+
+    /**
+     * 唯一索引冲突兜底 → 409/4001（并发注册/重名等竞态）。
+     */
+    @ExceptionHandler(DuplicateKeyException.class)
+    public ResponseEntity<ApiResponse<Void>> handleDuplicateKey(DuplicateKeyException ex) {
+        log.warn("duplicate key, traceId={}", TraceContext.currentTraceId());
+        return ResponseEntity.status(ErrorCode.DUPLICATE_REQUEST.getHttpStatus())
+                .body(ApiResponse.fail(ErrorCode.DUPLICATE_REQUEST, "数据已存在（重复提交）"));
     }
 
     @ExceptionHandler(Exception.class)
@@ -259,3 +311,6 @@ public class GlobalExceptionHandler {
         return firstDot >= 0 ? propertyPath.substring(firstDot + 1) : propertyPath;
     }
 }
+
+
+

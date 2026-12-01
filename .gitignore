@@ -25,9 +25,12 @@ logs/
 .DS_Store
 Thumbs.db
 
-# Maven wrapper downloads
+# Maven wrapper
 .mvn/wrapper/maven-wrapper.jar.tmp
 
-# 本机 Maven 缓存（沙箱内可写目录，不入库）
-.m2repo/
-.mvn-home/
+# 前端依赖与构建产物
+node_modules/
+frontend/dist/
+
+# 交付包输出（按需生成，不入库）
+delivery/

@@ -23,7 +23,7 @@ $env:JAVA_HOME='D:\JAVA\java\jdk-21_windows-x64_bin\jdk-21.0.12.1'
 $env:Path="$env:JAVA_HOME\bin;D:\JAVA\apache-maven-3.9.9\bin;$env:Path"
 ```
 
-本机还额外需要 Maven 仓库/发行版缓存重定向（全局 `settings.xml` 指向沙箱外目录，不可写），一键注入：
+本机一键注入 JDK 21 与 `.env.local` 环境变量（Maven 使用全局 `~/.m2/settings.xml` 配置的本地仓库，无需重定向）：
 
 ```powershell
 . .\scripts\mvn-env.ps1
@@ -58,3 +58,4 @@ $env:Path="$env:JAVA_HOME\bin;D:\JAVA\apache-maven-3.9.9\bin;$env:Path"
 - 环境事实：[docs/00-environment.md](docs/00-environment.md)
 - M0 Spec / 计划：[docs/spec/M0-core.md](docs/spec/M0-core.md) · [docs/plan/M0-tdd.md](docs/plan/M0-tdd.md)
 - M1 Spec / 计划：[docs/spec/M1-business.md](docs/spec/M1-business.md) · [docs/plan/M1-tdd.md](docs/plan/M1-tdd.md)
+

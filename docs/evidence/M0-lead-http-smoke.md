@@ -16,6 +16,7 @@
 ## 结论
 
 - 未知路径在真实容器下返回统一体 3001/404（非 Spring 默认 HTML/空体），无 `spring.mvc.throw-exception-if-no-handler-found` 也成立。
-- 容器层错误经 `/error` 统一为 7001/500，且 ERROR dispatch 复用同一 traceId（`TraceIdFilter` request attribute 生效）。
+- `/error` **端点级**请求返回统一体 7001/500 且 traceId 非空。**注意：这是直接 GET `/error`（REQUEST dispatch），并非容器 ERROR dispatch**；真实 sendError → ERROR dispatch 复用 request attribute 的链路**未在本冒烟中构造**，已登记 D-M0-10 → M1 T1.0 R-1。
 - 入站 traceId 复用与响应头/响应体一致。
-- 未覆盖：需要 filter 层主动抛错的场景（无业务端点可触发），以及真实 JDK 虚拟线程压测。
+- 未覆盖：真实容器 ERROR dispatch（需测试过滤器 `sendError`）、JVM 虚拟线程压测、`Accept` 不可满足的内容协商边界（R-4）。
+

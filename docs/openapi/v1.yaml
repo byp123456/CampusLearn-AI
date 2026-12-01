@@ -1,0 +1,239 @@
+openapi: 3.1.0
+info:
+  title: CampusLearn AI 业务 API
+  version: 1.1.0
+  description: |
+    模块化单体对外契约（/api/v1）。统一响应包裹：{code, message, data, traceId, errors?}。
+    错误码见 Implements.md §14；分页 pageSize ≤ 100 且 page*pageSize ≤ 10000。
+servers:
+  - url: http://localhost:8080
+tags:
+  - name: auth
+  - name: user
+  - name: file
+  - name: course
+  - name: order
+  - name: admin
+components:
+  schemas:
+    ApiResponse:
+      type: object
+      required: [code, message, traceId]
+      properties:
+        code: {type: integer}
+        message: {type: string}
+        traceId: {type: string}
+        data: {}
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field: {type: string}
+              message: {type: string}
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+security:
+  - bearerAuth: []
+paths:
+  /api/v1/auth/register:
+    post:
+      tags: [auth]
+      summary: 注册（默认 STUDENT）
+      security: []
+      responses: {"200": {description: OK}}
+  /api/v1/auth/login:
+    post:
+      tags: [auth]
+      summary: 登录（用户名或邮箱）
+      security: []
+      responses: {"200": {description: OK}, "401": {description: 账号或密码错误 / 冻结}}
+  /api/v1/auth/logout:
+    post:
+      tags: [auth]
+      summary: 登出（吊销当前 token）
+      responses: {"200": {description: OK}}
+  /api/v1/users/me:
+    get:
+      tags: [user]
+      summary: 当前用户信息
+      responses: {"200": {description: OK}, "401": {description: 未登录}}
+    put:
+      tags: [user]
+      summary: 更新个人资料（用户名/邮箱/密码需当前密码）
+      responses: {"200": {description: OK}, "400": {description: 参数错误}, "401": {description: 当前密码错误}, "409": {description: 用户名/邮箱已存在}}
+  /api/v1/files:
+    post:
+      tags: [file]
+      summary: 上传文件（AVATAR/COURSE_COVER/COURSE_DOC）
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file: {type: string, format: binary}
+                bizType: {type: string, enum: [AVATAR, COURSE_COVER, COURSE_DOC]}
+              required: [file, bizType]
+      responses: {"200": {description: OK}, "400": {description: 类型/大小不合法（含超过限制）}, "403": {description: 无权限}}
+  /api/v1/courses:
+    get:
+      tags: [course]
+      summary: 课程列表（筛选/排序/分页）
+      security: []
+      parameters:
+        - {in: query, name: category, schema: {type: string}}
+        - {in: query, name: major, schema: {type: string}}
+        - {in: query, name: tags, schema: {type: string}}
+        - {in: query, name: difficulty, schema: {type: string, enum: [BEGINNER, INTERMEDIATE, ADVANCED]}}
+        - {in: query, name: minPrice, schema: {type: integer}}
+        - {in: query, name: maxPrice, schema: {type: integer}}
+        - {in: query, name: sort, schema: {type: string, enum: [hot, new, price_asc, price_desc]}}
+        - {in: query, name: keyword, schema: {type: string}}
+        - {in: query, name: page, schema: {type: integer, default: 1}}
+        - {in: query, name: pageSize, schema: {type: integer, default: 10}}
+      responses: {"200": {description: OK}, "400": {description: 分页/排序参数错误}}
+    post:
+      tags: [course]
+      summary: 创建课程（TEACHER/OPERATOR/ADMIN，201）
+      responses: {"201": {description: Created}, "400": {description: 参数错误}, "403": {description: 无权限}}
+  /api/v1/courses/manage:
+    get:
+      tags: [course]
+      summary: 课程管理列表（TEACHER 本人/OPERATOR/ADMIN）
+      responses: {"200": {description: OK}, "403": {description: 无权限}}
+  /api/v1/courses/{courseId}:
+    get:
+      tags: [course]
+      summary: 课程详情（未上架仅本人/管理员）
+      security: []
+      parameters:
+        - {in: path, name: courseId, required: true, schema: {type: integer, format: int64}}
+      responses: {"200": {description: OK}, "404": {description: 课程不存在}}
+    put:
+      tags: [course]
+      summary: 更新课程（乐观锁 version）
+      parameters:
+        - {in: path, name: courseId, required: true, schema: {type: integer, format: int64}}
+      responses: {"200": {description: OK}, "403": {description: 无权限}, "409": {description: 乐观锁冲突}}
+  /api/v1/courses/{courseId}/status:
+    patch:
+      tags: [course]
+      summary: 上架/下架（强制下架需 confirm=true）
+      parameters:
+        - {in: path, name: courseId, required: true, schema: {type: integer, format: int64}}
+      responses: {"200": {description: OK}, "400": {description: 状态机非法}, "403": {description: 无权限}}
+  /api/v1/courses/{courseId}/documents:
+    get:
+      tags: [course]
+      summary: 课程预览文档列表（可见性同课程详情）
+      security: []
+      parameters:
+        - {in: path, name: courseId, required: true, schema: {type: integer, format: int64}}
+      responses: {"200": {description: OK}}
+    post:
+      tags: [course]
+      summary: 添加课程预览文档（需先上传 COURSE_DOC）
+      parameters:
+        - {in: path, name: courseId, required: true, schema: {type: integer, format: int64}}
+      responses: {"200": {description: OK}, "403": {description: 无权限}}
+  /api/v1/courses/{courseId}/documents/{documentId}:
+    delete:
+      tags: [course]
+      summary: 删除课程预览文档
+      parameters:
+        - {in: path, name: courseId, required: true, schema: {type: integer, format: int64}}
+        - {in: path, name: documentId, required: true, schema: {type: integer, format: int64}}
+      responses: {"200": {description: OK}, "403": {description: 无权限}}
+  /api/v1/orders:
+    post:
+      tags: [order]
+      summary: 创建订单（必须 Idempotency-Key）
+      parameters:
+        - {in: header, name: Idempotency-Key, required: true, schema: {type: string}}
+      responses: {"201": {description: Created}, "400": {description: 参数错误}, "409": {description: 重复下单/幂等冲突}}
+    get:
+      tags: [order]
+      summary: 我的订单（状态筛选/分页）
+      parameters:
+        - {in: query, name: status, schema: {type: string}}
+        - {in: query, name: page, schema: {type: integer, default: 1}}
+        - {in: query, name: pageSize, schema: {type: integer, default: 10}}
+      responses: {"200": {description: OK}}
+  /api/v1/orders/{orderId}:
+    get:
+      tags: [order]
+      summary: 订单详情（本人或 ADMIN，含支付信息与时间线）
+      parameters:
+        - {in: path, name: orderId, required: true, schema: {type: integer, format: int64}}
+      responses: {"200": {description: OK}, "403": {description: 无权限}, "404": {description: 不存在}}
+  /api/v1/orders/{orderId}/cancel:
+    post:
+      tags: [order]
+      summary: 取消订单（PENDING_PAYMENT）
+      parameters:
+        - {in: path, name: orderId, required: true, schema: {type: integer, format: int64}}
+      responses: {"200": {description: OK}, "400": {description: 状态机非法}, "403": {description: 无权限}}
+  /api/v1/orders/payment/callback:
+    post:
+      tags: [order]
+      summary: 支付回调（HMAC-SHA256 验签，paymentNo 幂等）
+      security: []
+      parameters:
+        - {in: header, name: X-Sign, required: true, schema: {type: string}}
+      responses: {"200": {description: OK}, "401": {description: 验签失败}, "422": {description: 金额不一致}}
+  /api/v1/orders/{orderId}/mock-pay:
+    post:
+      tags: [order]
+      summary: 本地模拟支付（仅 local profile）
+      parameters:
+        - {in: path, name: orderId, required: true, schema: {type: integer, format: int64}}
+      responses: {"200": {description: OK}}
+  /api/v1/admin/courses/{courseId}/status:
+    patch:
+      tags: [admin]
+      summary: 管理员强制下架/上下架
+      parameters:
+        - {in: path, name: courseId, required: true, schema: {type: integer, format: int64}}
+      responses: {"200": {description: OK}, "403": {description: 需要 ADMIN}}
+  /api/v1/admin/users:
+    get:
+      tags: [admin]
+      summary: 用户列表（关键字/角色/状态/分页）
+      responses: {"200": {description: OK}, "403": {description: 需要 ADMIN}}
+  /api/v1/admin/users/{userId}/status:
+    patch:
+      tags: [admin]
+      summary: 冻结/解冻/注销（confirm=true，吊销会话）
+      parameters:
+        - {in: path, name: userId, required: true, schema: {type: integer, format: int64}}
+      responses: {"200": {description: OK}, "400": {description: 状态机非法}, "403": {description: 需要 ADMIN}}
+  /api/v1/admin/users/{userId}/role:
+    patch:
+      tags: [admin]
+      summary: 修改用户角色（禁止改自己，吊销会话+审计）
+      parameters:
+        - {in: path, name: userId, required: true, schema: {type: integer, format: int64}}
+      responses: {"200": {description: OK}, "400": {description: 参数错误}, "403": {description: 需要 ADMIN / 禁止改自己}}
+  /api/v1/admin/orders:
+    get:
+      tags: [admin]
+      summary: 后台订单列表（userId/courseId/status/时间范围）
+      responses: {"200": {description: OK}, "403": {description: 需要 ADMIN}}
+  /api/v1/admin/orders/{orderId}/refund:
+    post:
+      tags: [admin]
+      summary: 退款（confirm=true，审计同事务）
+      parameters:
+        - {in: path, name: orderId, required: true, schema: {type: integer, format: int64}}
+      responses: {"200": {description: OK}, "400": {description: 状态机非法}, "403": {description: 需要 ADMIN}}
+  /api/v1/admin/audit-logs:
+    get:
+      tags: [admin]
+      summary: 审计日志查询（actor/action/targetType/时间/分页）
+      responses: {"200": {description: OK}, "403": {description: 需要 ADMIN}}
+
+

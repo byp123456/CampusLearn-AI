@@ -94,8 +94,21 @@ $ <命令原文>
 
 | 阶段 | Spec | 计划 | 编码 | 验证 | 审查 | 人类审批 | 状态 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| M0 底座 | `docs/spec/M0-core.md` | `docs/plan/M0-tdd.md` | ✅ 完成（8 commits，`24263f3`） | 🔄 独立验证中 | 🔄 独立审查中 | 待发布审批 | 门禁证据汇总中 |
-| M1 业务闭环 | `docs/spec/M1-business.md` | `docs/plan/M1-tdd.md` | 未启动（仅 M0 已批） | - | - | 待审批（含 RED-04 专项） | 文档完成，待审 |
+| M0 底座 | `docs/spec/M0-core.md` v0.3 | `docs/plan/M0-tdd.md` | ✅ 完成（12 commits，HEAD `3e445e7`，60 tests） | ✅ G4 R3 PASS（60 tests，HEAD `3e445e7`） | ✅ G5 R3 终审：接受 D-M0-10 残余后可进审批 | ✅ 人类 G7 已批准发布（2026-11-30，接受 D-M0-10 残余） | **已发布，进入 M1** |
+| M1 业务闭环 | `docs/spec/M1-business.md` | `docs/plan/M1-tdd.md` | 🚧 M1 后端（160 tests）与前端 F1–F9（185 tests）功能完成；限流/EXPLAIN/审计查询已补；剩余契约测试矩阵、OpenAPI、M1 独立验证与审查门禁 | - | - | ✅ 已批准（RED-04 D-M1-03 专项已批） | 进行中 |
+| M1.5 前端（Web） | `docs/spec/FE-mvp.md` | `docs/plan/FE-tdd.md` | ✅ F1–F9 完成（185 tests，生产构建无 mock-pay） | - | - | ✅ 已批准 | 功能完成，待门禁 |
+| M1.6 资料/权限/文件 | `docs/spec/M1.6-profile-role-upload.md` | `docs/plan/M1.6-tdd.md` | ✅ 后端+前端完成（175/233 tests，OSS 真实上传） | - | - | ✅ 用户已批准（2026-12-01） | 🚧 G4 FAIL / G5 BLOCK → 已修复，待复跑 |
 | M2 AI 答疑 | - | - | - | - | - | - | 未开始 |
 | M3 推荐与运营 | - | - | - | - | - | - | 未开始 |
 | M4 硬化 | - | - | - | - | - | - | 未开始 |
+
+
+
+
+
+
+
+
+
+
+

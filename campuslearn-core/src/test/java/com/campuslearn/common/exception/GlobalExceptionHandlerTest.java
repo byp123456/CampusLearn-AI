@@ -73,6 +73,40 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    void rateLimitShouldReturn429WithRateLimitHeaders() throws Exception {
+        mockMvc.perform(get("/test/probe/limit"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value(6001))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .header().string("Retry-After", "30"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .header().string("X-RateLimit-Limit", "5"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .header().string("X-RateLimit-Remaining", "0"));
+    }
+
+    @Test
+    void accessDeniedShouldMapTo403And2002() throws Exception {
+        mockMvc.perform(get("/test/probe/denied"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(2002));
+    }
+
+    @Test
+    void duplicateKeyShouldMapTo409And4001() throws Exception {
+        mockMvc.perform(get("/test/probe/duplicate"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(4001));
+    }
+
+    @Test
+    void uploadTooLargeShouldMapTo400And1001() throws Exception {
+        mockMvc.perform(get("/test/probe/too-large"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(1001));
+    }
+
+    @Test
     void constraintViolationShouldKeepFieldPathAndMaskSensitiveValue() {
         Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
         ProbeBindRequest request = new ProbeBindRequest();
@@ -93,3 +127,6 @@ class GlobalExceptionHandlerTest {
                 .satisfies(item -> assertThat(item.rejectedValue()).isNull());
     }
 }
+
+
+

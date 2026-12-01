@@ -11,6 +11,32 @@ spring:
   web:
     resources:
       add-mappings: false
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 20MB
+  datasource:
+    url: ${DB_URL:}
+    username: ${DB_USER:}
+    password: ${DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 3000
+      pool-name: campuslearn-hikari
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: false
+    clean-disabled: true
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: 2s
+  mvc:
+    throw-exception-if-no-handler-found: true
 
 server:
   port: 8080
@@ -31,6 +57,41 @@ management:
           # 契约 §12.1：readiness 失败时需返回失败组件名（Actuator 不会泄露连接串）
           show-details: always
 
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    default-enum-type-handler: org.apache.ibatis.type.EnumTypeHandler
+  global-config:
+    banner: false
+    db-config:
+      id-type: auto
+
+app:
+  network:
+    trust-forwarded-for: ${TRUST_FORWARDED_FOR:false}
+  oss:
+    endpoint: ${OSS_ENDPOINT:oss-cn-beijing.aliyuncs.com}
+    bucket: ${OSS_BUCKET:java-ai-byp-2026-10-2}
+    access-key-id: ${OSS_ACCESS_KEY_ID:}
+    access-key-secret: ${OSS_ACCESS_KEY_SECRET:}
+    public-domain: ${OSS_PUBLIC_DOMAIN:}
+  upload:
+    image-max-bytes: 5242880
+    document-max-bytes: 20971520
+  rate-limit:
+    login-per-minute: ${RATE_LIMIT_LOGIN_PER_MINUTE:5}
+    register-per-hour: ${RATE_LIMIT_REGISTER_PER_HOUR:10}
+    admin-writes-per-minute: ${RATE_LIMIT_ADMIN_PER_MINUTE:30}
+  session:
+    ttl-seconds: ${SESSION_TTL_SECONDS:7200}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
+  payment:
+    callback-secret: ${PAYMENT_CALLBACK_SECRET:}
+
 logging:
   level:
     root: INFO
+
+
+

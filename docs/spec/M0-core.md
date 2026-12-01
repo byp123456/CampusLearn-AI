@@ -25,14 +25,16 @@
 
 | 编号 | 决策 | 状态 | 说明 |
 | --- | --- | --- | --- |
-| D-M0-01 | 仓库根 = Maven 聚合工程，只含 `campuslearn-core`；`ai-service` 到 M2 引入，作为独立 Maven 工程（自带 wrapper），符合 PRD §12 `cd ai-service && ./mvnw clean verify` | 待审批 | 避免 M0 引入无代码模块 |
-| D-M0-02 | Spring Boot 版本锁 `3.3.x` 最新可用补丁（候选 3.3.13），以仓库实际解析成功为准；不追 3.4/4.x | 待审批 | 版本锁定，禁止擅自升级 |
-| D-M0-03 | M0 不引入 MyBatis-Plus / Redis / Spring AI / Resilience4j，**到首个使用它的里程碑再引入**（M1 数据层、M2 AI 层） | 待审批 | 避免空依赖与虚假覆盖；AGENTS 版本锁定在引入时严格执行 |
-| D-M0-04 | M0 无 Testcontainers 测试（无 DAO/中间件交互）；Testcontainers 在 M1 首次 DAO 集成测试时引入，D-01 策略不变 | 待审批 | `./mvnw verify` 在 M0 可绿；容器链路仍为最终验证目标 |
-| D-M0-05 | 时间字段契约 = ISO-8601 带偏移（`+08:00`），JSON 序列化由 Jackson 统一配置，任何 DTO 不自拼格式 | 待审批 | 对齐契约 §1.9 |
-| D-M0-06 | 未知路径统一返回 `3001 / HTTP 404` 统一错误体，而非 Spring 默认 HTML | 待审批 | 契约未定义，需要显式决定 |
-| D-M0-07 | 契约未定义错误码的协议级 4xx（405/415/406）统一映射 `1001 / HTTP 400`，禁止落到 500/7001 | 已批准（G5 修复） | 契约留白；G5 审查阻断项 B-1 |
+| D-M0-01 | 仓库根 = Maven 聚合工程，只含 `campuslearn-core`；`ai-service` 到 M2 引入，作为独立 Maven 工程（自带 wrapper），符合 PRD §12 `cd ai-service && ./mvnw clean verify` | 已批准 | 避免 M0 引入无代码模块 |
+| D-M0-02 | Spring Boot 版本锁 `3.3.x` 最新可用补丁，实际落地 **3.3.13**；不追 3.4/4.x | 已批准 | 版本锁定，禁止擅自升级 |
+| D-M0-03 | M0 不引入 MyBatis-Plus / Redis / Spring AI / Resilience4j，**到首个使用它的里程碑再引入**（M1 数据层、M2 AI 层） | 已批准 | 避免空依赖与虚假覆盖；AGENTS 版本锁定在引入时严格执行 |
+| D-M0-04 | M0 无 Testcontainers 测试（无 DAO/中间件交互）；Testcontainers 在 M1 首次 DAO 集成测试时引入，D-01 策略不变 | 已批准 | `./mvnw verify` 在 M0 可绿；容器链路仍为最终验证目标 |
+| D-M0-05 | 时间字段契约 = ISO-8601 带偏移（`+08:00`），JSON 序列化由 Jackson 统一配置，任何 DTO 不自拼格式 | 已批准 | 对齐契约 §1.9 |
+| D-M0-06 | 未知路径统一返回 `3001 / HTTP 404` 统一错误体，而非 Spring 默认 HTML | 已批准 | 契约未定义，需要显式决定 |
+| D-M0-07 | 契约未定义错误码的协议级 4xx（405/415）统一映射 `1001 / HTTP 400`，禁止落到 500/7001；**406 由 D-M0-09 取代** | 已批准（G5 修复） | 契约留白；G5 审查阻断项 B-1 |
 | D-M0-08 | 时间契约：对外 DTO/VO 只允许带偏移时间类型；ArchUnit 守卫 + JVM 默认时区 `Asia/Shanghai` | 已批准（G5 修复） | G5 审查阻断项 B-2 |
+| D-M0-09 | 406 Not Acceptable 返回空 406 体（Accept 不可满足时 JSON 二次协商会失败）；`UnifiedErrorController` 405/422 状态口径对齐转 M1 T1.0 | 已批准（G5 Round 3） | 契约留白 |
+| D-M0-10 | B-1/B-2 残余（R-1～R-5）转 M1 T1.0 并在 G7 由人类确认：真实 ERROR dispatch、multipart 等未处理 4xx、时间守卫空集与序列化断言、内容协商边界、HMVE 嵌套路径/零测试项 | 待人类 G7 确认 | 终审给出"接受残余后通过"路径 |
 
 ## 3. 范围
 

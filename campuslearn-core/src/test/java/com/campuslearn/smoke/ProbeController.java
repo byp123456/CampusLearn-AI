@@ -65,6 +65,27 @@ public class ProbeController {
         throw new ResponseStatusException(HttpStatus.NOT_FOUND, "intentional not found");
     }
 
+    @GetMapping("/limit")
+    public ApiResponse<Void> limit() {
+        throw new com.campuslearn.common.ratelimit.RateLimitExceededException(30, 5, 0,
+                System.currentTimeMillis() / 1000 + 30);
+    }
+
+    @GetMapping("/denied")
+    public ApiResponse<Void> denied() {
+        throw new org.springframework.security.access.AccessDeniedException("denied");
+    }
+
+    @GetMapping("/duplicate")
+    public ApiResponse<Void> duplicate() {
+        throw new org.springframework.dao.DuplicateKeyException("dup");
+    }
+
+    @GetMapping("/too-large")
+    public ApiResponse<Void> tooLarge() {
+        throw new org.springframework.web.multipart.MaxUploadSizeExceededException(20971520L);
+    }
+
     @GetMapping("/biz")
     public ApiResponse<Void> biz() {
         throw new BizException(ErrorCode.RESOURCE_NOT_FOUND);
@@ -75,3 +96,5 @@ public class ProbeController {
         throw new IllegalStateException("db password leaked");
     }
 }
+
+

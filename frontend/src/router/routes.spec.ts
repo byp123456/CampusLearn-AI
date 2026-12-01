@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest'
+import type { RouteRecordRaw } from 'vue-router'
+
+import { routes } from './routes'
+
+function childRoutes(): RouteRecordRaw[] {
+  const root = routes.find((route) => route.path === '/')
+  return root?.children ?? []
+}
+
+function routeByName(name: string): RouteRecordRaw | undefined {
+  return childRoutes().find((route) => route.name === name)
+}
+
+describe('路由角色声明（F6–F9 / AC-FE-09）', () => {
+  it('下单与订单页需要登录，且限定 STUDENT/ADMIN', () => {
+    for (const name of ['checkout', 'orders', 'order-detail']) {
+      const route = routeByName(name)
+      expect(route, `${name} 路由缺失`).toBeTruthy()
+      expect(route?.meta?.requiresAuth).toBe(true)
+      expect(route?.meta?.roles).toEqual(['STUDENT', 'ADMIN'])
+    }
+  })
+
+  it('管理端课程路由允许 TEACHER/OPERATOR/ADMIN', () => {
+    for (const name of ['admin-courses', 'admin-course-new', 'admin-course-edit']) {
+      const route = routeByName(name)
+      expect(route, `${name} 路由缺失`).toBeTruthy()
+      expect(route?.meta?.requiresAuth).toBe(true)
+      expect(route?.meta?.roles).toEqual(['TEACHER', 'OPERATOR', 'ADMIN'])
+    }
+  })
+
+  it('用户/订单/审计仅 ADMIN', () => {
+    for (const name of ['admin-users', 'admin-orders', 'admin-audit']) {
+      const route = routeByName(name)
+      expect(route, `${name} 路由缺失`).toBeTruthy()
+      expect(route?.meta?.requiresAuth).toBe(true)
+      expect(route?.meta?.roles).toEqual(['ADMIN'])
+    }
+  })
+
+  it('/admin 已替换为课程管理落位', () => {
+    const admin = childRoutes().find((route) => route.path === 'admin')
+    expect(admin?.redirect).toBe('/admin/courses')
+  })
+
+  it('/ai 保持 M2 占位（可访问，不调用未实现接口）', () => {
+    const ai = routeByName('ai')
+    expect(ai?.meta?.requiresAuth).toBe(true)
+    expect(ai?.meta?.roles).toEqual(['STUDENT', 'TEACHER', 'OPERATOR', 'ADMIN'])
+    expect(ai?.component).toBeTruthy()
+  })
+
+  it('公开课程路由不要求登录（游客可浏览）', () => {
+    expect(routeByName('courses')?.meta?.requiresAuth).toBeUndefined()
+    expect(routeByName('course-detail')?.meta?.requiresAuth).toBeUndefined()
+  })
+
+  it('个人资料页需要登录，且不限制角色（M1.6）', () => {
+    const route = routeByName('profile')
+    expect(route, 'profile 路由缺失').toBeTruthy()
+    expect(route?.path).toBe('me')
+    expect(route?.meta?.requiresAuth).toBe(true)
+    expect(route?.meta?.roles).toBeUndefined()
+  })
+})

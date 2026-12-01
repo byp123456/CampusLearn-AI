@@ -1,6 +1,6 @@
 # M0 编码 Agent 自测记录（self-evidence）
 
-> 由编码 Agent（Lead 本轮兼任）填写，**不作为门禁证据**；门禁以 `docs/evidence/M0-verification.md`（验证 Agent 独立重跑）为准。
+> 由编码 Agent（Lead 本轮兼任）填写，**不作为门禁证据**；门禁以 `docs/evidence/M0-verification.md`（验证 Agent 独立重跑）为准。本文保留 M0 首轮自测记录，后续轮次以验证/复检报告为准。
 > 环境：JDK 21.0.12.1 / Maven 3.9.9 / Windows 11 / 无 Docker。
 > 环境注入：`. .\scripts\mvn-env.ps1`（见 `docs/00-environment.md` §1.2）。
 
@@ -30,7 +30,7 @@ PS> .\mvnw.cmd clean package
 campuslearn-core-0.1.0-SNAPSHOT.jar 23.17MB
 ```
 
-## 2. 测试清单（43 个，0 skipped）
+## 2. 测试清单（首轮 43 个，0 skipped；G4 最终轮 60 个，见 `M0-verification.md` Round 3）
 
 | 测试类 | 测试数 | 覆盖 |
 | --- | --- | --- |
@@ -63,3 +63,4 @@ campuslearn-core-0.1.0-SNAPSHOT.jar 23.17MB
 | --- | --- | --- |
 | Testcontainers 链路 | 无 Docker | 红色门禁项登记；Docker 就绪后补跑 `verify` |
 | G5 修复后复跑 | 由验证 Agent 独立执行 | 见 `docs/evidence/M0-verification.md` 最新一轮 |
+
