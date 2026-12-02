@@ -182,8 +182,8 @@ export interface UpdateProfileRequest {
 // 文件上传（M1.6，§17.5 扩展）
 // ---------------------------------------------------------------------------
 
-/** 文件业务类型：头像 / 课程封面 / 课程预览文档。 */
-export const FILE_BIZ_TYPES = ['AVATAR', 'COURSE_COVER', 'COURSE_DOC'] as const
+/** 文件业务类型：头像 / 课程封面 / 课程预览文档 / 课程视频（M1.8）。 */
+export const FILE_BIZ_TYPES = ['AVATAR', 'COURSE_COVER', 'COURSE_DOC', 'COURSE_VIDEO'] as const
 export type FileBizType = (typeof FILE_BIZ_TYPES)[number]
 
 /**
@@ -242,16 +242,17 @@ export interface CourseSummary {
 }
 
 /**
- * §4.2 课程章节。
+ * §4.2 课程章节（M1.8 扩展 `videoUrl`/`freePreview`）。
  *
- * 契约仅约定详情返回 `chapters`，未逐字段列明；字段按 `docs/spec/M1-business.md`
- * §4.2 `course_chapter` 表（id/course_id/title/sort_order）推导，全部按可选处理，
- * 后端落地后以实际 VO 为准（见 FE-self.md 遗留项）。
+ * `videoUrl` 为课时视频公开直链（先 `POST /files` bizType=COURSE_VIDEO 上传）；
+ * `freePreview=true` 表示免费试看，游客/未开通学生可播放。
  */
 export interface CourseChapter {
   chapterId: number
   title: string
   sortOrder?: number
+  videoUrl?: string | null
+  freePreview?: boolean
 }
 
 /** §4.2 课程详情中的教师信息（契约未列明子字段，按可选处理）。 */
@@ -351,15 +352,83 @@ export interface CourseDocumentVO {
   contentType: string
   sizeBytes: number
   sortOrder: number
+  /** M1.8：免费试看；游客/未开通学生仅能看到 `true` 的文档 */
+  freePreview?: boolean
 }
 
-/** 添加课程预览文档请求（M1.6）。 */
+/** 添加课程预览文档请求（M1.6；M1.8 新增 `freePreview`）。 */
 export interface CreateCourseDocumentRequest {
   fileId: number
   /** 1–128 */
   title: string
   /** ≥0，默认 0 */
   sortOrder?: number
+  /** 免费试看（默认 false）；游客/未开通学生仅可见试看文档 */
+  freePreview?: boolean
+}
+
+// ---------------------------------------------------------------------------
+// 教师端章节管理（M1.8，Implements.md §19 学习管理扩展 D-L-12）
+// ---------------------------------------------------------------------------
+
+/**
+ * 章节管理 VO（`GET /api/v1/courses/{courseId}/chapters/manage`）。
+ *
+ * 权限：TEACHER 本人课程 / OPERATOR / ADMIN。删除为软删除（`deleted`/`deletedAt`），
+ * 课程已有学习者时需 `force=true` 二次确认，学习进度保留。
+ */
+export interface ChapterAdminVO {
+  chapterId: number
+  title: string
+  sortOrder: number
+  /** 课时视频公开直链（bizType=COURSE_VIDEO 上传后回填） */
+  videoUrl?: string | null
+  /** 免费试看 */
+  freePreview: boolean
+  deleted: boolean
+  deletedAt?: string | null
+}
+
+/** 新增章节请求（title 必填，其余可选）。 */
+export interface ChapterCreateRequest {
+  /** 必填，≤128 */
+  title: string
+  /** ≥0；缺省由服务端追加到末尾 */
+  sortOrder?: number
+  /** 视频直链 */
+  videoUrl?: string
+  /** 免费试看，默认 false */
+  freePreview?: boolean
+}
+
+/** 更新章节请求（均可选，缺省字段不修改）。 */
+export interface ChapterUpdateRequest {
+  /** ≤128 */
+  title?: string
+  /** ≥0 */
+  sortOrder?: number
+  videoUrl?: string
+  freePreview?: boolean
+}
+
+/** 章节排序请求：`chapterIds` 为全量顺序（必须与课程现有章节一致）。 */
+export interface ChapterReorderRequest {
+  chapterIds: number[]
+}
+
+// ---------------------------------------------------------------------------
+// 教师端销售统计（M1.8，D-L-14）
+// ---------------------------------------------------------------------------
+
+/** 课程销售统计（`GET /api/v1/courses/{courseId}/sales/stats`）。 */
+export interface CourseSalesStats {
+  courseId: number
+  /** 已支付订单数 */
+  paidOrderCount: number
+  /** 已支付金额（分） */
+  paidAmountCent: number
+  /** 退款订单数 */
+  refundedOrderCount: number
 }
 
 // ---------------------------------------------------------------------------
@@ -591,7 +660,7 @@ export interface LearningEnrollment {
   enrolledAt: string
 }
 
-/** §19.4 章节级进度（学习详情 `chapters[]` 元素）。 */
+/** §19.4 章节级进度（学习详情 `chapters[]` 元素；M1.8 新增 `videoUrl`/`freePreview`）。 */
 export interface LearningChapterProgress {
   chapterId: number
   title: string
@@ -601,6 +670,10 @@ export interface LearningChapterProgress {
   lastPositionSec: number
   lastStudiedAt?: string | null
   completedAt?: string | null
+  /** M1.8：课时视频公开直链 */
+  videoUrl?: string | null
+  /** M1.8：免费试看 */
+  freePreview?: boolean
 }
 
 /** §19.3 我的学习列表项。 */
@@ -721,4 +794,28 @@ export interface CourseLearningOverview {
   completionRatePercent: number
   averageProgressPercent: number
   last7dActiveLearnerCount: number
+}
+
+/** M1.8 学生学习进度列表 Query（教师本人/OPERATOR/ADMIN）。 */
+export interface StudentProgressListParams {
+  /** 默认 / 不传表示 ALL */
+  status?: LearningStatusFilter
+  page: number
+  pageSize: number
+}
+
+/**
+ * M1.8 学生学习进度列表项（`GET /courses/{courseId}/learning/students`）。
+ *
+ * 只读聚合视图：教师/运营/管理员查看课程学习者进度，不返回任何学习记录明细。
+ */
+export interface StudentProgress {
+  userId: number
+  nickname: string
+  status: LearningStatus
+  progressPercent: number
+  completedChapters: number
+  totalChapters: number
+  lastStudiedAt?: string | null
+  enrolledAt?: string | null
 }

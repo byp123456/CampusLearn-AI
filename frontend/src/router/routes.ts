@@ -18,7 +18,8 @@ declare module 'vue-router' {
 }
 
 /** 学生端下单/订单页允许的角色（契约 §15：STUDENT 为主，ADMIN 可管理查看）。 */
-const ORDER_ROLES: Role[] = ['STUDENT', 'ADMIN']
+/** 下单/订单：所有登录角色均可（教师/运营也可作为学习者购买，D-L-17）。 */
+const ORDER_ROLES: Role[] = ['STUDENT', 'TEACHER', 'OPERATOR', 'ADMIN']
 /** AI 答疑入口（M2 接入真实能力，当前为占位页）。 */
 const AI_ROLES: Role[] = ['STUDENT', 'TEACHER', 'OPERATOR', 'ADMIN']
 /** 学习模块（M1.7）：登录用户本人均可学习（含教师/运营/管理员本人）。 */
@@ -115,6 +116,12 @@ export const routes: RouteRecordRaw[] = [
         meta: { title: '编辑课程', requiresAuth: true, roles: ADMIN_ROLES }
       },
       {
+        path: 'admin/courses/:courseId/students',
+        name: 'admin-course-students',
+        component: () => import('@/views/admin/course/AdminCourseStudents.vue'),
+        meta: { title: '学生学习进度', requiresAuth: true, roles: ADMIN_ROLES }
+      },
+      {
         path: 'admin/users',
         name: 'admin-users',
         component: () => import('@/views/admin/user/AdminUserList.vue'),
@@ -159,3 +166,4 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: '页面不存在' }
   }
 ]
+

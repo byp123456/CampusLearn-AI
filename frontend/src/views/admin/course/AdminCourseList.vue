@@ -148,6 +148,15 @@ function goEdit(course: CourseSummary): void {
   void router.push({ name: 'admin-course-edit', params: { id: course.courseId } })
 }
 
+/** M1.8：课程学习人数列 → 学生学习进度页（教师本人/运营/管理员）。 */
+function goStudents(course: CourseSummary): void {
+  void router.push({
+    name: 'admin-course-students',
+    params: { courseId: course.courseId },
+    query: { title: course.title }
+  })
+}
+
 function openOverview(course: CourseSummary): void {
   overviewCourseId.value = course.courseId
   overviewCourseTitle.value = course.title
@@ -245,7 +254,7 @@ onMounted(() => void load())
               <span class="price">{{ formatPrice(row.priceCent) }}</span>
             </template>
           </el-table-column>
-          <el-table-column prop="studentCount" label="在学" width="90" align="right" />
+          <el-table-column prop="studentCount" label="学习人数" width="100" align="right" />
           <el-table-column label="状态" width="110" align="center">
             <template #default="{ row }">
               <el-tag :type="statusTagType(row.status)" effect="plain" size="small">
@@ -253,9 +262,10 @@ onMounted(() => void load())
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="300" align="center">
+          <el-table-column label="操作" width="360" align="center">
             <template #default="{ row }">
               <div class="row-actions">
+                <el-button link type="primary" @click="goStudents(row)">学习进度</el-button>
                 <el-button link type="primary" @click="openOverview(row)">学习概览</el-button>
                 <el-button link type="primary" @click="goEdit(row)">编辑</el-button>
                 <el-button

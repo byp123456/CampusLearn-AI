@@ -10,6 +10,7 @@ import com.campuslearn.common.enums.RefundStatus;
 import com.campuslearn.common.error.ErrorCode;
 import com.campuslearn.common.exception.BizException;
 import com.campuslearn.course.api.CoursePurchaseInfo;
+import com.campuslearn.order.api.OrderPaidEvent;
 import com.campuslearn.order.domain.OrderNoGenerator;
 import com.campuslearn.order.domain.OrderStateMachine;
 import com.campuslearn.order.dto.CreateOrderRequest;
@@ -22,6 +23,7 @@ import com.campuslearn.order.mapper.OrderStatusHistoryMapper;
 import com.campuslearn.order.mapper.PaymentMapper;
 import com.campuslearn.order.mapper.RefundMapper;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -48,11 +50,13 @@ public class OrderTxService {
     private final RefundMapper refundMapper;
     private final OrderNoGenerator orderNoGenerator;
     private final AuditService auditService;
+    private final ApplicationEventPublisher eventPublisher;
     private final int expireMinutes;
 
     public OrderTxService(OrderMapper orderMapper, OrderStatusHistoryMapper historyMapper,
                           PaymentMapper paymentMapper, RefundMapper refundMapper,
                           OrderNoGenerator orderNoGenerator, AuditService auditService,
+                          ApplicationEventPublisher eventPublisher,
                           @Value("${app.order.expire-minutes:30}") int expireMinutes) {
         this.orderMapper = orderMapper;
         this.historyMapper = historyMapper;
@@ -60,6 +64,7 @@ public class OrderTxService {
         this.refundMapper = refundMapper;
         this.orderNoGenerator = orderNoGenerator;
         this.auditService = auditService;
+        this.eventPublisher = eventPublisher;
         this.expireMinutes = expireMinutes > 0 ? expireMinutes : EXPIRE_MINUTES_DEFAULT;
     }
 
@@ -103,6 +108,9 @@ public class OrderTxService {
             }
             Order existingOrder = orderMapper.selectOne(new LambdaQueryWrapper<Order>()
                     .eq(Order::getOrderNo, orderNo).last("LIMIT 1"));
+            if (existingOrder != null && existingOrder.getStatus() == OrderStatus.PAID) {
+                publishPaid(existingOrder); // 幂等回调：补偿可能未自动开通的学习档案
+            }
             return existingOrder; // 重复回调幂等
         }
         Order order = orderMapper.selectByOrderNoForUpdate(orderNo);
@@ -113,6 +121,7 @@ public class OrderTxService {
             throw new BizException(ErrorCode.BUSINESS_RULE_VIOLATION, "支付金额与订单金额不一致");
         }
         if (order.getStatus() == OrderStatus.PAID) {
+            publishPaid(order);
             return order;
         }
         OrderStatus before = order.getStatus();
@@ -134,6 +143,7 @@ public class OrderTxService {
             return order;
         }
         appendHistory(order.getId(), before, OrderStatus.PAID, null, "支付成功");
+        publishPaid(order);
         return order;
     }
 
@@ -214,6 +224,13 @@ public class OrderTxService {
         return count;
     }
 
+    /**
+     * 发布支付成功事件（事务内发布，监听方 AFTER_COMMIT 消费，不阻塞支付主链路）。
+     */
+    private void publishPaid(Order order) {
+        eventPublisher.publishEvent(new OrderPaidEvent(order.getId(), order.getUserId(), order.getCourseId()));
+    }
+
     private void assertPurchasable(long userId, long courseId) {
         Long paid = orderMapper.selectCount(new LambdaQueryWrapper<Order>()
                 .eq(Order::getUserId, userId)
@@ -248,5 +265,6 @@ public class OrderTxService {
         historyMapper.insert(history);
     }
 }
+
 
 

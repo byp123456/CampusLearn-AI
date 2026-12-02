@@ -160,6 +160,28 @@ export function isApiError(value: unknown): value is ApiError {
   return value instanceof ApiError
 }
 
+/**
+ * M1.8 章节软删除二次确认文案（后端 422/5001）。
+ *
+ * 课程已有学习者时，首次 `DELETE /courses/{id}/chapters/{chapterId}` 返回 5001
+ * 「需二次确认」；前端确认后以 `force=true` 重试（软删除，学习进度保留）。
+ */
+export const CHAPTER_FORCE_DELETE_MESSAGE =
+  '该课程已有学习者：删除为软删除，学习进度会保留，确认继续删除？'
+
+/**
+ * 是否「章节删除需二次确认」错误。
+ *
+ * 契约：HTTP 422 / code 5001；兼容后端 message 中的「二次确认 / force」语义。
+ * 其余 5001（乐观锁冲突等）不误判为删除确认。
+ */
+export function isChapterForceDeleteRequired(error: unknown): boolean {
+  if (!isApiError(error) || error.code !== ErrorCodes.BUSINESS_RULE_VIOLATION) {
+    return false
+  }
+  return error.httpStatus === 422 || /二次确认|force/i.test(error.message)
+}
+
 /** 任意异常 → 可展示文案；非 ApiError 不泄露内部细节。 */
 export function toUserMessage(error: unknown): string {
   if (isApiError(error)) {

@@ -110,7 +110,12 @@ async function mountList() {
     routes: [
       { path: '/admin/courses', name: 'admin-courses', component: AdminCourseList },
       { path: '/admin/courses/new', name: 'admin-course-new', component: Empty },
-      { path: '/admin/courses/:id/edit', name: 'admin-course-edit', component: Empty }
+      { path: '/admin/courses/:id/edit', name: 'admin-course-edit', component: Empty },
+      {
+        path: '/admin/courses/:courseId/students',
+        name: 'admin-course-students',
+        component: Empty
+      }
     ]
   })
   await router.push('/admin/courses')
@@ -121,7 +126,7 @@ async function mountList() {
   })
   await flushPromises()
   await flushPromises()
-  return wrapper
+  return { wrapper, router }
 }
 
 afterEach(() => {
@@ -132,7 +137,7 @@ afterEach(() => {
 describe('管理端课程列表「学习概览」（P1，M1.7）', () => {
   it('行内提供学习概览入口，成功展示聚合指标', async () => {
     const requests = stubApi({ overview: 'success' })
-    const wrapper = await mountList()
+    const { wrapper } = await mountList()
 
     const overviewButton = wrapper.findAll('button').find((button) => button.text() === '学习概览')
     expect(overviewButton).toBeTruthy()
@@ -160,7 +165,7 @@ describe('管理端课程列表「学习概览」（P1，M1.7）', () => {
 
   it('P1 接口未就绪：弹窗内优雅空态 + 重试，不阻塞课程管理', async () => {
     stubApi({ overview: 'unavailable' })
-    const wrapper = await mountList()
+    const { wrapper } = await mountList()
 
     const overviewButton = wrapper.findAll('button').find((button) => button.text() === '学习概览')
     await overviewButton?.trigger('click')
@@ -172,6 +177,34 @@ describe('管理端课程列表「学习概览」（P1，M1.7）', () => {
     expect(unavailable.text()).toContain('学习概览暂不可用')
     expect(wrapper.text()).toContain('课程管理')
     expect(wrapper.findAll('button').some((button) => button.text() === '重试')).toBe(true)
+
+    wrapper.unmount()
+  })
+
+  it('课程列表展示「学习人数」列（M1.8）', async () => {
+    stubApi({ overview: 'success' })
+    const { wrapper } = await mountList()
+
+    const headers = wrapper.findAll('th').map((header) => header.text())
+    expect(headers).toContain('学习人数')
+    const rows = wrapper.findAll('.el-table__body tr')
+    expect(rows[0].text()).toContain('12')
+
+    wrapper.unmount()
+  })
+
+  it('行内「学习进度」入口跳转学生学习进度页（M1.8）', async () => {
+    stubApi({ overview: 'success' })
+    const { wrapper, router } = await mountList()
+
+    const studentsButton = wrapper.findAll('button').find((button) => button.text() === '学习进度')
+    expect(studentsButton).toBeTruthy()
+    await studentsButton?.trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.name).toBe('admin-course-students')
+    expect(router.currentRoute.value.params.courseId).toBe('20001')
+    expect(router.currentRoute.value.query.title).toBe('Java 后端实战')
 
     wrapper.unmount()
   })

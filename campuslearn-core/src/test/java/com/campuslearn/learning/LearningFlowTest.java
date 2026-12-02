@@ -362,6 +362,54 @@ class LearningFlowTest {
                         .isEqualTo(ErrorCode.LEARNING_NOT_ENTITLED));
     }
 
+    @Test
+    void documentsShouldReturn3003WhenNotEnrolled() {
+        assertThatThrownBy(() -> learningService.documents(paidCourseId))
+                .isInstanceOf(BizException.class)
+                .satisfies(ex -> assertThat(((BizException) ex).getErrorCode())
+                        .isEqualTo(ErrorCode.LEARNING_NOT_ENTITLED));
+    }
+
+    @Test
+    void documentsShouldReturnAllDocumentsAfterEnrollment() {
+        long paidFileId = insertFile("handout-" + System.nanoTime() + ".pdf");
+        insertCourseDocument(paidCourseId, paidFileId, "付费讲义", 1, false);
+        long previewFileId = insertFile("preview-" + System.nanoTime() + ".pdf");
+        insertCourseDocument(paidCourseId, previewFileId, "试看讲义", 2, true);
+        learningService.enroll(paidCourseId);
+
+        var documents = learningService.documents(paidCourseId);
+
+        assertThat(documents).hasSize(2);
+        assertThat(documents).extracting(doc -> doc.title()).containsExactly("付费讲义", "试看讲义");
+        assertThat(documents.get(0).freePreview()).isFalse();
+        assertThat(documents.get(1).freePreview()).isTrue();
+    }
+
+    private long insertFile(String originalName) {
+        KeyHolder keyHolder = new GeneratedKeyHolder();
+        jdbcTemplate.update(connection -> {
+            PreparedStatement statement = connection.prepareStatement(
+                    "INSERT INTO files (file_key,url,original_name,content_type,size_bytes,biz_type,uploader_id) "
+                            + "VALUES (?,?,?,?,?,?,?)", new String[]{"id"});
+            statement.setString(1, "test/" + originalName);
+            statement.setString(2, "https://cdn/" + originalName);
+            statement.setString(3, originalName);
+            statement.setString(4, "application/pdf");
+            statement.setLong(5, 100L);
+            statement.setString(6, "COURSE_DOC");
+            statement.setLong(7, userId);
+            return statement;
+        }, keyHolder);
+        return keyHolder.getKey().longValue();
+    }
+
+    private void insertCourseDocument(long courseId, long fileId, String title, int sortOrder, boolean freePreview) {
+        jdbcTemplate.update("INSERT INTO course_documents (course_id,file_id,title,sort_order,free_preview,uploader_id) "
+                        + "VALUES (?,?,?,?,?,?)",
+                courseId, fileId, title, sortOrder, freePreview ? 1 : 0, userId);
+    }
+
     private LearningProgressRequest request(int percent, Integer position, Integer duration, String eventId) {
         return new LearningProgressRequest(percent, position, duration, eventId, null);
     }

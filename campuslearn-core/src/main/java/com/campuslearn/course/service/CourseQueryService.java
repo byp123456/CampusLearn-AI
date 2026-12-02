@@ -92,24 +92,66 @@ public class CourseQueryService implements com.campuslearn.course.api.CourseQuer
 
     /**
      * 课程详情（COURSE-02）：上架课程公开；未上架仅本人教师/管理员可见，否则 3002。
+     *
+     * <p>MAJ-08/D-L-18：缓存中保存**完整**详情快照，返回前按调用方视角裁剪
+     * 非试看章节 {@code videoUrl}（非管理视角置 null）；教师本人/OPERATOR/ADMIN 保持全量。
+     * 已开通学生通过 {@code GET /learning/courses/{id}} 获取全量 videoUrl。
      */
     public CourseDetailVO detail(long courseId) {
         Optional<CourseDetailVO> cached = courseCache.getDetail(courseId);
         if (cached.isPresent()) {
-            return cached.get();
+            return maskVideoUrls(cached.get());
         }
         CourseDetailVO detail = loadDetailFromDb(courseId);
         if (CourseStatus.ON_SHELF.name().equals(detail.status())) {
             courseCache.putDetail(detail);
         }
-        return detail;
+        return maskVideoUrls(detail);
     }
 
     /**
      * 绕过缓存的新鲜详情：写操作响应必须使用（N-01），避免事务内先读缓存返回旧值。
      */
     public CourseDetailVO detailFresh(long courseId) {
-        return loadDetailFromDb(courseId);
+        return maskVideoUrls(loadDetailFromDb(courseId));
+    }
+
+    /**
+     * 非管理视角（游客/学生/非本人教师）裁剪非试看章节视频直链（MAJ-08）。
+     *
+     * <p>仅用 {@link CurrentUser#optional()} 判断身份，不引入 course → learning 依赖。
+     */
+    private CourseDetailVO maskVideoUrls(CourseDetailVO detail) {
+        if (canViewAllVideoUrls(detail) || detail.chapters() == null || detail.chapters().isEmpty()) {
+            return detail;
+        }
+        boolean needsMasking = detail.chapters().stream()
+                .anyMatch(chapter -> !chapter.freePreview() && chapter.videoUrl() != null);
+        if (!needsMasking) {
+            return detail;
+        }
+        List<ChapterVO> maskedChapters = detail.chapters().stream()
+                .map(chapter -> chapter.freePreview() || chapter.videoUrl() == null
+                        ? chapter
+                        : new ChapterVO(chapter.chapterId(), chapter.title(), chapter.sortOrder(),
+                        null, chapter.freePreview()))
+                .toList();
+        return new CourseDetailVO(detail.courseId(), detail.title(), detail.description(), detail.coverUrl(),
+                detail.teacherId(), detail.teacherName(), detail.category(), detail.major(), detail.tags(),
+                detail.difficulty(), detail.priceCent(), detail.studentCount(), detail.status(),
+                detail.version(), maskedChapters, detail.createdAt());
+    }
+
+    private boolean canViewAllVideoUrls(CourseDetailVO detail) {
+        Optional<UserPrincipal> current = CurrentUser.optional();
+        if (current.isEmpty()) {
+            return false;
+        }
+        return switch (current.get().role()) {
+            case ADMIN, OPERATOR -> true;
+            case TEACHER -> Objects.equals(detail.teacherId(), current.get().userId());
+            default -> false;
+        };
     }
 
     private CourseDetailVO loadDetailFromDb(long courseId) {
@@ -117,6 +159,7 @@ public class CourseQueryService implements com.campuslearn.course.api.CourseQuer
         assertVisible(course);
         List<ChapterVO> chapters = chapterMapper.selectList(new LambdaQueryWrapper<CourseChapter>()
                         .eq(CourseChapter::getCourseId, courseId)
+                        .eq(CourseChapter::getDeleted, false)
                         .orderByAsc(CourseChapter::getSortOrder)
                         .orderByAsc(CourseChapter::getId))
                 .stream()
@@ -135,12 +178,14 @@ public class CourseQueryService implements com.campuslearn.course.api.CourseQuer
         List<com.campuslearn.course.api.CourseLearningInfo.ChapterInfo> chapters =
                 chapterMapper.selectList(new LambdaQueryWrapper<CourseChapter>()
                                 .eq(CourseChapter::getCourseId, courseId)
+                                .eq(CourseChapter::getDeleted, false)
                                 .orderByAsc(CourseChapter::getSortOrder)
                                 .orderByAsc(CourseChapter::getId))
                         .stream()
                         .map(chapter -> new com.campuslearn.course.api.CourseLearningInfo.ChapterInfo(
                                 chapter.getId(), chapter.getTitle(),
-                                chapter.getSortOrder() == null ? 0 : chapter.getSortOrder()))
+                                chapter.getSortOrder() == null ? 0 : chapter.getSortOrder(),
+                                chapter.getVideoUrl(), Boolean.TRUE.equals(chapter.getFreePreview())))
                         .toList();
         return new com.campuslearn.course.api.CourseLearningInfo(course.getId(), course.getTitle(),
                 course.getCoverUrl(), course.getStatus() == null ? null : course.getStatus().name(),
@@ -178,7 +223,8 @@ public class CourseQueryService implements com.campuslearn.course.api.CourseQuer
         for (CourseChapter chapter : chapterMapper.selectBatchIds(chapterIds)) {
             result.put(chapter.getId(), new com.campuslearn.course.api.CourseLearningInfo.ChapterInfo(
                     chapter.getId(), chapter.getTitle(),
-                    chapter.getSortOrder() == null ? 0 : chapter.getSortOrder()));
+                    chapter.getSortOrder() == null ? 0 : chapter.getSortOrder(),
+                    chapter.getVideoUrl(), Boolean.TRUE.equals(chapter.getFreePreview())));
         }
         return result;
     }
@@ -284,6 +330,8 @@ public class CourseQueryService implements com.campuslearn.course.api.CourseQuer
         }
     }
 }
+
+
 
 
 

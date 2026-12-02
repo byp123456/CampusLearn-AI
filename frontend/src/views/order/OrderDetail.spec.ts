@@ -59,7 +59,8 @@ function createTestRouter(path: string) {
     routes: [
       { path: '/orders', name: 'orders', component: Empty },
       { path: '/orders/:id', name: 'order-detail', component: OrderDetailView },
-      { path: '/courses/:id', name: 'course-detail', component: Empty }
+      { path: '/courses/:id', name: 'course-detail', component: Empty },
+      { path: '/learning/:courseId', name: 'learning-detail', component: Empty }
     ]
   })
   return router.push(path).then(() => router.isReady().then(() => router))
@@ -111,4 +112,25 @@ describe('OrderDetail 页面（F7）', () => {
 
     wrapper.unmount()
   })
+
+  it('已支付订单提供「去学习」入口：enroll 后跳转学习详情', async () => {
+    stubOrder({ ...PENDING_ORDER, status: 'PAID', paidAt: '2026-11-30T10:05:00+08:00' })
+    const router = await createTestRouter('/orders/50001')
+
+    const wrapper = mount(OrderDetailView, {
+      global: { plugins: [createPinia(), router] },
+      attachTo: document.body
+    })
+    await flushPromises()
+
+    const learnButton = wrapper.findAll('button').find((button) => button.text().includes('去学习'))
+    expect(learnButton).toBeTruthy()
+    await learnButton!.trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.name).toBe('learning-detail')
+    expect(router.currentRoute.value.params.courseId).toBe('20001')
+    wrapper.unmount()
+  })
 })
+

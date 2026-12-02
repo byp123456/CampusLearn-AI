@@ -2,30 +2,41 @@ import { isApiError, ErrorCodes } from '@/api/errors'
 import type { FileBizType } from '@/api/types'
 
 /**
- * 文件上传/预览的纯函数工具（M1.6）。
+ * 文件上传/预览的纯函数工具（M1.6 / M1.8）。
  *
  * 与后端 `FileService` 对齐：
  * - 头像/课程封面：jpg/jpeg/png/webp/gif，≤5MB；
- * - 课程文档：pdf/md/markdown/docx/pptx/txt，≤20MB（服务端另限 20MB）。
+ * - 课程文档：pdf/md/markdown/docx/pptx/txt，≤20MB（服务端另限 20MB）；
+ * - 课程视频（M1.8，bizType=COURSE_VIDEO）：mp4/webm，≤100MB。
  */
 
 export const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'gif'] as const
 export const DOCUMENT_EXTENSIONS = ['pdf', 'md', 'markdown', 'docx', 'pptx', 'txt'] as const
+export const VIDEO_EXTENSIONS = ['mp4', 'webm'] as const
 
 /** 图片类业务（头像/封面）的上传上限（MB）。 */
 export const IMAGE_MAX_SIZE_MB = 5
 /** 课程文档上传上限（MB）。 */
 export const DOCUMENT_MAX_SIZE_MB = 20
+/** 课程视频上传上限（MB，M1.8）。 */
+export const VIDEO_MAX_SIZE_MB = 100
 
 const IMAGE_BIZ_TYPES: readonly FileBizType[] = ['AVATAR', 'COURSE_COVER']
+const VIDEO_BIZ_TYPES: readonly FileBizType[] = ['COURSE_VIDEO']
 
 /** 按业务类型返回允许的扩展名（小写、不含点）。 */
 export function allowedExtensionsForBizType(bizType: FileBizType): readonly string[] {
+  if (VIDEO_BIZ_TYPES.includes(bizType)) {
+    return VIDEO_EXTENSIONS
+  }
   return IMAGE_BIZ_TYPES.includes(bizType) ? IMAGE_EXTENSIONS : DOCUMENT_EXTENSIONS
 }
 
 /** 按业务类型返回大小上限（MB）。 */
 export function maxSizeMBForBizType(bizType: FileBizType): number {
+  if (VIDEO_BIZ_TYPES.includes(bizType)) {
+    return VIDEO_MAX_SIZE_MB
+  }
   return IMAGE_BIZ_TYPES.includes(bizType) ? IMAGE_MAX_SIZE_MB : DOCUMENT_MAX_SIZE_MB
 }
 
@@ -147,7 +158,7 @@ export function uploadErrorMessage(error: unknown): string {
 // 展示分类（学生端预览列表 / 管理端文档列表）
 // ---------------------------------------------------------------------------
 
-export type FileKind = 'image' | 'pdf' | 'text' | 'word' | 'slide' | 'other'
+export type FileKind = 'image' | 'pdf' | 'text' | 'word' | 'slide' | 'video' | 'other'
 
 /** 归一文件种类：优先扩展名，其次 content-type。 */
 export function fileKind(contentType?: string | null, nameOrUrl?: string | null): FileKind {
@@ -157,6 +168,9 @@ export function fileKind(contentType?: string | null, nameOrUrl?: string | null)
   }
   if ((IMAGE_EXTENSIONS as readonly string[]).includes(ext)) {
     return 'image'
+  }
+  if ((VIDEO_EXTENSIONS as readonly string[]).includes(ext)) {
+    return 'video'
   }
   if (ext === 'docx') {
     return 'word'
@@ -174,6 +188,9 @@ export function fileKind(contentType?: string | null, nameOrUrl?: string | null)
   }
   if (type.startsWith('image/')) {
     return 'image'
+  }
+  if (type.startsWith('video/')) {
+    return 'video'
   }
   if (type.includes('wordprocessingml')) {
     return 'word'
@@ -200,12 +217,14 @@ export function fileKindLabel(kind: FileKind): string {
       return 'Word 文档'
     case 'slide':
       return 'PPT 演示'
+    case 'video':
+      return '视频'
     default:
       return '文件'
   }
 }
 
-/** 浏览器可直接预览（PDF / 文本 / 图片）；docx/pptx 需下载。 */
+/** 浏览器可直接预览（PDF / 文本 / 图片 / 视频）；docx/pptx 需下载。 */
 export function canPreviewInBrowser(kind: FileKind): boolean {
-  return kind === 'pdf' || kind === 'text' || kind === 'image'
+  return kind === 'pdf' || kind === 'text' || kind === 'image' || kind === 'video'
 }

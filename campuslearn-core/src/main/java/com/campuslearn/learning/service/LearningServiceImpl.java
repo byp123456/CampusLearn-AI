@@ -13,6 +13,9 @@ import com.campuslearn.common.exception.BizException;
 import com.campuslearn.common.security.CurrentUser;
 import com.campuslearn.common.tx.AfterCommitRunner;
 import com.campuslearn.course.api.CourseBrief;
+import com.campuslearn.course.api.CourseContentApi;
+import com.campuslearn.course.api.CourseDocumentInfo;
+import com.campuslearn.course.api.CourseStatsApi;
 import com.campuslearn.course.api.CourseLearningInfo;
 import com.campuslearn.course.api.CourseQueryApi;
 import com.campuslearn.learning.converter.LearningConverter;
@@ -72,6 +75,8 @@ public class LearningServiceImpl implements LearningService {
     private final LearningConverter learningConverter;
     private final LearningSignalPublisher signalPublisher;
     private final LearningProfileAggregator profileAggregator;
+    private final CourseStatsApi courseStatsApi;
+    private final CourseContentApi courseContentApi;
     private final TransactionTemplate requiresNewTemplate;
     private final int minFlushSeconds;
 
@@ -83,6 +88,8 @@ public class LearningServiceImpl implements LearningService {
                                LearningConverter learningConverter,
                                LearningSignalPublisher signalPublisher,
                                LearningProfileAggregator profileAggregator,
+                               CourseStatsApi courseStatsApi,
+                               CourseContentApi courseContentApi,
                                PlatformTransactionManager transactionManager,
                                @Value("${app.learning.progress.min-flush-seconds:30}") int minFlushSeconds) {
         this.enrollmentMapper = enrollmentMapper;
@@ -93,6 +100,8 @@ public class LearningServiceImpl implements LearningService {
         this.learningConverter = learningConverter;
         this.signalPublisher = signalPublisher;
         this.profileAggregator = profileAggregator;
+        this.courseStatsApi = courseStatsApi;
+        this.courseContentApi = courseContentApi;
         this.requiresNewTemplate = new TransactionTemplate(transactionManager);
         this.requiresNewTemplate.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         this.minFlushSeconds = minFlushSeconds;
@@ -128,6 +137,7 @@ public class LearningServiceImpl implements LearningService {
             }
             return toEnrollmentVO(concurrent, courseId);
         }
+        courseStatsApi.incrementStudentCount(courseId);
         signalPublisher.publish(userId, courseId, null, LearningSignalType.ENROLL,
                 Map.of("totalChapters", enrollment.getTotalChapters()));
         afterCommitAggregate(userId);
@@ -171,15 +181,9 @@ public class LearningServiceImpl implements LearningService {
         long userId = CurrentUser.id();
         LearningEnrollment enrollment = requireEnrollment(userId, courseId, false);
         CourseLearningInfo course = courseQueryApi.learningCourse(courseId);
-        int totalChapters = course.chapters() == null ? 0 : course.chapters().size();
-        if (enrollment.getStatus() != LearningStatus.COMPLETED
-                && !java.util.Objects.equals(enrollment.getTotalChapters(), totalChapters)) {
-            // 章节数变化：未完成者按最新章节数重算（D-L-03）
-            // 读接口不写库（L-08）：仅内存重算响应口径
-            enrollment.setTotalChapters(totalChapters);
-            enrollment.setProgressPercent(LearningProgressMerger.coursePercent(
-                    value(enrollment.getProgressSum()), totalChapters));
-        }
+        List<CourseLearningInfo.ChapterInfo> currentChapters = course.chapters() == null
+                ? List.of() : course.chapters();
+        int totalChapters = currentChapters.size();
         List<LearningChapterProgress> progressList = chapterProgressMapper.selectList(
                 new LambdaQueryWrapper<LearningChapterProgress>()
                         .eq(LearningChapterProgress::getUserId, userId)
@@ -187,15 +191,33 @@ public class LearningServiceImpl implements LearningService {
         Map<Long, LearningChapterProgress> progressByChapter = progressList.stream()
                 .collect(Collectors.toMap(LearningChapterProgress::getChapterId, Function.identity()));
         List<ChapterProgressVO> chapters = new ArrayList<>();
-        for (CourseLearningInfo.ChapterInfo chapter : course.chapters() == null
-                ? List.<CourseLearningInfo.ChapterInfo>of() : course.chapters()) {
+        int progressSum = 0;
+        int completedChapters = 0;
+        for (CourseLearningInfo.ChapterInfo chapter : currentChapters) {
             LearningChapterProgress progress = progressByChapter.get(chapter.chapterId());
             if (progress == null) {
                 chapters.add(new ChapterProgressVO(chapter.chapterId(), chapter.title(), chapter.sortOrder(),
-                        0, LearningStatus.NOT_STARTED.name(), 0, null, null));
+                        0, LearningStatus.NOT_STARTED.name(), 0, null, null,
+                        chapter.videoUrl(), chapter.freePreview()));
             } else {
                 chapters.add(learningConverter.toChapter(progress, chapter));
+                progressSum += value(progress.getProgressPercent());
+                if (progress.getStatus() == LearningStatus.COMPLETED) {
+                    completedChapters++;
+                }
             }
+        }
+        // MAJ-06/D-L-19：读路径统一按「当前未删除章节」重算 total/completed/progress（读接口不写库，L-08）。
+        // COMPLETED 是历史事实+只由上报推导，这里不回退也不新增完成状态。
+        boolean completed = enrollment.getStatus() == LearningStatus.COMPLETED;
+        int progressPercent = completed ? 100
+                : LearningProgressMerger.coursePercent(progressSum, totalChapters);
+        enrollment.setTotalChapters(totalChapters);
+        enrollment.setCompletedChapters(completedChapters);
+        enrollment.setProgressSum(progressSum);
+        enrollment.setProgressPercent(progressPercent);
+        if (!completed) {
+            enrollment.setStatus(LearningProgressMerger.deriveNonTerminalStatus(progressPercent, completedChapters));
         }
         CourseBrief brief = new CourseBrief(courseId, course.title(), course.coverUrl());
         return learningConverter.toDetail(enrollment, brief, chapters);
@@ -257,21 +279,43 @@ public class LearningServiceImpl implements LearningService {
         }
         chapterProgressMapper.updateById(progress);
 
-        int totalChapters = course.chapters() == null ? 0 : course.chapters().size();
-        if (enrollment.getStatus() != LearningStatus.COMPLETED
-                && !java.util.Objects.equals(enrollment.getTotalChapters(), totalChapters)) {
-            enrollment.setTotalChapters(totalChapters);
-        }
-        int delta = mergedPercent - oldPercent;
-        enrollment.setProgressSum(value(enrollment.getProgressSum()) + delta);
-        if (chapterCompleted) {
-            enrollment.setCompletedChapters(value(enrollment.getCompletedChapters()) + 1);
+        // MAJ-06/D-L-19：课程统计按「当前未删除章节」的逐章进度重算（含本次刚更新的一章）。
+        List<CourseLearningInfo.ChapterInfo> currentChapters = course.chapters() == null
+                ? List.of() : course.chapters();
+        int totalChapters = currentChapters.size();
+        Map<Long, LearningChapterProgress> progressByChapter = chapterProgressMapper.selectList(
+                        new LambdaQueryWrapper<LearningChapterProgress>()
+                                .eq(LearningChapterProgress::getUserId, userId)
+                                .eq(LearningChapterProgress::getCourseId, courseId))
+                .stream()
+                .collect(Collectors.toMap(LearningChapterProgress::getChapterId, Function.identity()));
+        int progressSum = 0;
+        int completedChapters = 0;
+        for (CourseLearningInfo.ChapterInfo currentChapter : currentChapters) {
+            LearningChapterProgress currentProgress = progressByChapter.get(currentChapter.chapterId());
+            if (currentProgress == null) {
+                continue;
+            }
+            progressSum += value(currentProgress.getProgressPercent());
+            if (currentProgress.getStatus() == LearningStatus.COMPLETED) {
+                completedChapters++;
+            }
         }
         boolean courseCompletedBefore = enrollment.getStatus() == LearningStatus.COMPLETED;
-        int coursePercent = enrollment.getStatus() == LearningStatus.COMPLETED ? 100
-                : LearningProgressMerger.coursePercent(value(enrollment.getProgressSum()), totalChapters);
-        LearningStatus courseStatus = LearningProgressMerger.deriveCourseStatus(enrollment.getStatus(),
-                value(enrollment.getCompletedChapters()), totalChapters, coursePercent);
+        int coursePercent = courseCompletedBefore ? 100
+                : LearningProgressMerger.coursePercent(progressSum, totalChapters);
+        LearningStatus courseStatus;
+        if (courseCompletedBefore) {
+            courseStatus = LearningStatus.COMPLETED;
+        } else if (totalChapters > 0 && completedChapters >= totalChapters && chapterCompleted) {
+            // 完成推导：全部「当前未删除章节」已完成，且本次上报确实完成了一章（软删除不误完成）
+            courseStatus = LearningStatus.COMPLETED;
+        } else {
+            courseStatus = LearningProgressMerger.deriveNonTerminalStatus(progressSum, completedChapters);
+        }
+        enrollment.setTotalChapters(totalChapters);
+        enrollment.setCompletedChapters(completedChapters);
+        enrollment.setProgressSum(progressSum);
         enrollment.setProgressPercent(courseStatus == LearningStatus.COMPLETED ? 100 : coursePercent);
         enrollment.setStatus(courseStatus);
         enrollment.setLastChapterId(chapterId);
@@ -346,6 +390,13 @@ public class LearningServiceImpl implements LearningService {
                         .last("LIMIT 1"));
         int chapterPercent = progress == null ? 0 : value(progress.getProgressPercent());
         return learningConverter.toContinue(enrollment, brief, chapter.title(), chapterPercent);
+    }
+
+    @Override
+    public List<CourseDocumentInfo> documents(long courseId) {
+        long userId = CurrentUser.id();
+        requireEnrollment(userId, courseId, false);
+        return courseContentApi.documents(courseId);
     }
 
     private EntitlementSource resolveEntitlement(long userId, CourseLearningInfo course) {
@@ -446,11 +497,7 @@ public class LearningServiceImpl implements LearningService {
     }
 
     private static LearningStatus parseStatus(String status) {
-        try {
-            return LearningStatus.valueOf(status.toUpperCase(java.util.Locale.ROOT));
-        } catch (IllegalArgumentException e) {
-            throw new BizException(ErrorCode.PARAM_INVALID, "非法的学习状态：" + status);
-        }
+        return com.campuslearn.learning.domain.LearningStatusParser.parse(status);
     }
 
     private static LearningRecordType parseRecordType(String recordType) {
@@ -473,6 +520,9 @@ public class LearningServiceImpl implements LearningService {
         }
     }
 }
+
+
+
 
 
 

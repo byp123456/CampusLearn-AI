@@ -1,10 +1,11 @@
 openapi: 3.1.0
 info:
   title: CampusLearn AI 业务 API
-  version: 1.1.0
+  version: 1.3.1
   description: |
     模块化单体对外契约（/api/v1）。统一响应包裹：{code, message, data, traceId, errors?}。
     错误码见 Implements.md §14；分页 pageSize ≤ 100 且 page*pageSize ≤ 10000。
+    版本：v1.3.1 = v1.3.0 + M1.8 G5 修复轮语义修订（公开详情裁剪非试看章节 videoUrl、videoUrl ≤1024 且 http(s)、章节排序去重/≤200、章节统计口径、销量口径、webm 魔数/视频流式上传）；仅语义与校验修订，路径/字段/枚举集合不变；字段级语义以 Implements.md v1.3.1 为准。
 servers:
   - url: http://localhost:8080
 tags:
@@ -13,6 +14,7 @@ tags:
   - name: file
   - name: course
   - name: order
+  - name: learning
   - name: admin
 components:
   schemas:
@@ -88,6 +90,109 @@ components:
         durationSec: {type: integer, minimum: 0, maximum: 3600}
         eventId: {type: string, maxLength: 64}
         clientTs: {type: string, format: date-time}
+    ChapterCreateRequest:
+      type: object
+      required: [title]
+      properties:
+        title: {type: string, minLength: 2, maxLength: 128}
+        sortOrder: {type: integer, minimum: 0}
+        videoUrl:
+          type: string
+          maxLength: 1024
+          pattern: '^$|^https?://.+'
+          description: 课时视频 URL（≤1024，http(s)；空串表示无视频；先经 POST /api/v1/files bizType=COURSE_VIDEO）
+        freePreview: {type: boolean, default: false}
+    ChapterUpdateRequest:
+      type: object
+      properties:
+        title: {type: string, maxLength: 128}
+        sortOrder: {type: integer, minimum: 0}
+        videoUrl:
+          type: string
+          maxLength: 1024
+          pattern: '^$|^https?://.+'
+          description: 课时视频 URL（≤1024，http(s)；空串表示清空视频）
+        freePreview: {type: boolean}
+    ChapterReorderRequest:
+      type: object
+      required: [chapterIds]
+      properties:
+        chapterIds:
+          type: array
+          minItems: 1
+          maxItems: 200
+          uniqueItems: true
+          description: 必须与该课程全部未删除章节 id 集合完全一致（数量+集合，无重复，≤200）
+          items: {type: integer, format: int64}
+    CourseDocumentAddRequest:
+      type: object
+      required: [fileId, title]
+      properties:
+        fileId: {type: integer, format: int64}
+        title: {type: string, minLength: 2, maxLength: 128}
+        sortOrder: {type: integer, minimum: 0}
+        freePreview: {type: boolean, default: false}
+    ChapterAdminVO:
+      type: object
+      properties:
+        chapterId: {type: integer, format: int64}
+        title: {type: string}
+        sortOrder: {type: integer}
+        videoUrl: {type: [string, "null"], maxLength: 1024}
+        freePreview: {type: boolean}
+        deleted: {type: boolean}
+        deletedAt: {type: [string, "null"], format: date-time}
+    CourseSalesStats:
+      type: object
+      properties:
+        courseId: {type: integer, format: int64}
+        paidOrderCount:
+          type: integer
+          format: int64
+          minimum: 0
+          description: 当前状态为 PAID 的订单数（不含已退款/退款中）
+        paidAmountCent:
+          type: integer
+          format: int64
+          minimum: 0
+          description: 当前 PAID 订单金额合计（分）
+        refundedOrderCount:
+          type: integer
+          format: int64
+          minimum: 0
+          description: 终态 REFUNDED 的订单数（REFUNDING 为事务内瞬态，不单列）
+    StudentProgress:
+      type: object
+      description: 学生进度按「当前未删除章节」统计（D-L-19）；COMPLETED 为服务端推导且不可回退
+      properties:
+        userId: {type: integer, format: int64}
+        nickname: {type: string}
+        status: {type: string, enum: [NOT_STARTED, IN_PROGRESS, COMPLETED]}
+        progressPercent: {type: integer, minimum: 0, maximum: 100}
+        completedChapters: {type: integer, minimum: 0, description: 当前未删除章节中已完成数}
+        totalChapters: {type: integer, minimum: 0, description: 当前未删除章节数}
+        lastStudiedAt: {type: [string, "null"], format: date-time}
+        enrolledAt: {type: string, format: date-time}
+    CourseDocumentVO:
+      type: object
+      properties:
+        documentId: {type: integer, format: int64}
+        fileId: {type: integer, format: int64}
+        title: {type: string}
+        url: {type: string}
+        contentType: {type: string}
+        sizeBytes: {type: integer, format: int64}
+        sortOrder: {type: integer}
+        freePreview: {type: boolean}
+    LearningOverview:
+      type: object
+      properties:
+        courseId: {type: integer, format: int64}
+        learnerCount: {type: integer, format: int64, minimum: 0}
+        completedLearnerCount: {type: integer, format: int64, minimum: 0}
+        completionRatePercent: {type: integer, minimum: 0, maximum: 100}
+        averageProgressPercent: {type: integer, minimum: 0, maximum: 100}
+        last7dActiveLearnerCount: {type: integer, format: int64, minimum: 0}
   securitySchemes:
     bearerAuth:
       type: http
@@ -124,7 +229,7 @@ paths:
   /api/v1/files:
     post:
       tags: [file]
-      summary: 上传文件（AVATAR/COURSE_COVER/COURSE_DOC）
+      summary: 上传文件（AVATAR/COURSE_COVER/COURSE_DOC/COURSE_VIDEO）
       requestBody:
         required: true
         content:
@@ -133,7 +238,7 @@ paths:
               type: object
               properties:
                 file: {type: string, format: binary}
-                bizType: {type: string, enum: [AVATAR, COURSE_COVER, COURSE_DOC]}
+                bizType: {type: string, enum: [AVATAR, COURSE_COVER, COURSE_DOC, COURSE_VIDEO]}
               required: [file, bizType]
       responses: {"200": {description: OK}, "400": {description: 类型/大小不合法（含超过限制）}, "403": {description: 无权限}}
   /api/v1/courses:
@@ -165,7 +270,7 @@ paths:
   /api/v1/courses/{courseId}:
     get:
       tags: [course]
-      summary: 课程详情（未上架仅本人/管理员）
+      summary: 课程详情（未上架仅本人/管理员；非管理视角裁剪非试看章节 videoUrl，freePreview 章节保留）
       security: []
       parameters:
         - {in: path, name: courseId, required: true, schema: {type: integer, format: int64}}
@@ -186,17 +291,29 @@ paths:
   /api/v1/courses/{courseId}/documents:
     get:
       tags: [course]
-      summary: 课程预览文档列表（可见性同课程详情）
+      summary: 课程预览文档列表（可见性同课程详情；游客/未开通仅免费试看项）
       security: []
       parameters:
         - {in: path, name: courseId, required: true, schema: {type: integer, format: int64}}
-      responses: {"200": {description: OK}}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/CourseDocumentVO"}
     post:
       tags: [course]
-      summary: 添加课程预览文档（需先上传 COURSE_DOC）
+      summary: 添加课程预览文档（需先上传 COURSE_DOC；支持免费试看标记）
       parameters:
         - {in: path, name: courseId, required: true, schema: {type: integer, format: int64}}
-      responses: {"200": {description: OK}, "403": {description: 无权限}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/CourseDocumentAddRequest"}
+      responses: {"200": {description: OK}, "400": {description: 参数/文件类型不符（1001）}, "403": {description: 无权限（2002）}, "409": {description: 文档已添加（4001）}}
   /api/v1/courses/{courseId}/documents/{documentId}:
     delete:
       tags: [course]
@@ -377,4 +494,137 @@ paths:
         "401": {description: 未登录（2001）}
         "403": {description: 无权限（2002）}
         "404": {description: 课程不存在（3001）}
-
+  /api/v1/courses/{courseId}/chapters/manage:
+    get:
+      tags: [course]
+      summary: 教师端章节管理列表（含可选软删除项；教师本人/运营/管理员）
+      parameters:
+        - {in: path, name: courseId, required: true, schema: {type: integer, format: int64}}
+        - {in: query, name: includeDeleted, schema: {type: boolean, default: false}}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/ChapterAdminVO"}
+        "403": {description: 无权管理该课程（2002）}
+  /api/v1/courses/{courseId}/chapters:
+    post:
+      tags: [course]
+      summary: 新增章节/课时（支持试看/视频 URL）
+      parameters:
+        - {in: path, name: courseId, required: true, schema: {type: integer, format: int64}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ChapterCreateRequest"}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ChapterAdminVO"}
+        "400": {description: 参数错误（1001）}
+        "403": {description: 无权管理（2002）}
+  /api/v1/courses/{courseId}/chapters/{chapterId}:
+    put:
+      tags: [course]
+      summary: 更新章节/课时（标题/排序/视频/试看）
+      parameters:
+        - {in: path, name: courseId, required: true, schema: {type: integer, format: int64}}
+        - {in: path, name: chapterId, required: true, schema: {type: integer, format: int64}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ChapterUpdateRequest"}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ChapterAdminVO"}
+        "403": {description: 无权管理（2002）}
+        "404": {description: 章节不存在（3001）}
+    delete:
+      tags: [course]
+      summary: 软删除章节/课时（有学习者需 force=true；保留学习进度）
+      parameters:
+        - {in: path, name: courseId, required: true, schema: {type: integer, format: int64}}
+        - {in: path, name: chapterId, required: true, schema: {type: integer, format: int64}}
+        - {in: query, name: force, schema: {type: boolean, default: false}}
+      responses:
+        "200": {description: OK（软删除）}
+        "403": {description: 无权管理（2002）}
+        "422": {description: 已有学习者需二次确认（5001）}
+  /api/v1/courses/{courseId}/chapters/order:
+    patch:
+      tags: [course]
+      summary: 章节排序（按给定 chapterIds 顺序重排）
+      parameters:
+        - {in: path, name: courseId, required: true, schema: {type: integer, format: int64}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ChapterReorderRequest"}
+      responses:
+        "200": {description: OK}
+        "400": {description: 排序列表与章节不一致（1001）}
+  /api/v1/learning/courses/{courseId}/documents:
+    get:
+      tags: [learning]
+      summary: 已开通课程文档（学习模块权益校验，含非试看文档）
+      parameters:
+        - {in: path, name: courseId, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/CourseDocumentVO"}
+        "401": {description: 未登录（2001）}
+        "403": {description: 未开通学习（3003）}
+  /api/v1/courses/{courseId}/learning/students:
+    get:
+      tags: [learning]
+      summary: 学生学习进度列表（只读分页；当前未删除章节统计；非法 status → 1001）
+      parameters:
+        - {in: path, name: courseId, required: true, schema: {type: integer, format: int64}}
+        - {in: query, name: status, schema: {type: string, enum: [ALL, NOT_STARTED, IN_PROGRESS, COMPLETED]}}
+        - {in: query, name: page, schema: {type: integer, default: 1}}
+        - {in: query, name: pageSize, schema: {type: integer, default: 10}}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  records:
+                    type: array
+                    items: {$ref: "#/components/schemas/StudentProgress"}
+                  page: {type: integer}
+                  pageSize: {type: integer}
+                  total: {type: integer, format: int64}
+                  totalPages: {type: integer}
+        "403": {description: 无权限（2002）}
+  /api/v1/courses/{courseId}/sales/stats:
+    get:
+      tags: [order]
+      summary: 课程销售统计（当前 PAID 订单数/金额 + REFUNDED 退款数；教师本人/运营/管理员）
+      parameters:
+        - {in: path, name: courseId, required: true, schema: {type: integer, format: int64}}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/CourseSalesStats"}
+        "403": {description: 无权限（2002）}

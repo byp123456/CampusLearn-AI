@@ -9,6 +9,8 @@ import com.campuslearn.order.mapper.OrderMapper;
 import com.campuslearn.order.vo.OrderDetailVO;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.context.annotation.Profile;
+import jakarta.annotation.PostConstruct;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.time.OffsetDateTime;
@@ -19,6 +21,7 @@ import java.util.Map;
 /**
  * local 环境模拟支付（D-FE-04）：生成与真实回调相同格式的请求体 + HMAC 签名，走真实回调链路。
  */
+@Slf4j
 @Service
 @Profile("local")
 public class LocalMockPaymentService {
@@ -27,6 +30,11 @@ public class LocalMockPaymentService {
     private final PaymentCallbackService paymentCallbackService;
     private final OrderQueryService orderQueryService;
     private final ObjectMapper objectMapper;
+
+    @PostConstruct
+    void logMockPayEnabled() {
+        log.info("模拟支付已启用：POST /api/v1/orders/{orderId}/mock-pay（仅 local profile）");
+    }
 
     public LocalMockPaymentService(OrderMapper orderMapper, PaymentCallbackService paymentCallbackService,
                                    OrderQueryService orderQueryService, ObjectMapper objectMapper) {
@@ -60,3 +68,4 @@ public class LocalMockPaymentService {
         return orderQueryService.detail(orderId);
     }
 }
+

@@ -7,6 +7,7 @@ import { uploadFile } from '@/api/file'
 import type { FileBizType, FileVO } from '@/api/types'
 import {
   acceptForBizType,
+  allowedExtensionsForBizType,
   canPreviewInBrowser,
   fileKind,
   fileKindLabel,
@@ -19,15 +20,16 @@ import {
 import { notifyError, notifySuccess, notifyWarning } from '@/utils/feedback'
 
 /**
- * 通用文件上传组件（M1.6 `POST /api/v1/files`）。
+ * 通用文件上传组件（M1.6 `POST /api/v1/files`；M1.8 扩展课程视频）。
  *
- * - 头像/课程封面/课程文档共用，按 `bizType` 决定白名单与大小上限（图片 5MB、文档 20MB）；
+ * - 头像/课程封面/课程文档/课程视频共用，按 `bizType` 决定白名单与大小上限
+ *   （图片 5MB、文档 20MB、视频 100MB）；
  * - 通过 `el-upload` 的 `http-request` 走统一 axios 封装（自动带 token、统一错误码）；
  * - 状态：uploading（进度）/ success（预览 + 打开）/ error（文案 + 重试）；
  * - `v-model` 绑定 URL，`v-model:file-id` 绑定服务端 fileId（课程文档需要）。
  */
 
-type UploadVariant = 'avatar' | 'image' | 'document'
+type UploadVariant = 'avatar' | 'image' | 'document' | 'video'
 
 const props = defineProps<{
   bizType: FileBizType
@@ -76,10 +78,22 @@ const uploadLabel = computed(() => {
   if (hasValue.value) {
     return '重新上传'
   }
-  return variant.value === 'avatar' ? '上传头像' : variant.value === 'image' ? '上传封面' : '选择文件'
+  if (variant.value === 'avatar') {
+    return '上传头像'
+  }
+  if (variant.value === 'image') {
+    return '上传封面'
+  }
+  return variant.value === 'video' ? '上传视频' : '选择文件'
 })
 const defaultHint = computed(() => {
-  const typeText = variant.value === 'document' ? 'pdf/md/docx/pptx/txt' : 'jpg/jpeg/png/webp/gif'
+  if (variant.value === 'avatar') {
+    return `支持 ${allowedExtensionsForBizType(props.bizType).join('/')}，单个文件 ≤${limitMB.value}MB`
+  }
+  const typeText =
+    variant.value === 'image'
+      ? 'jpg/jpeg/png/webp/gif'
+      : allowedExtensionsForBizType(props.bizType).join('/')
   return `支持 ${typeText}，单个文件 ≤${limitMB.value}MB`
 })
 const helperText = computed(() => props.hint || defaultHint.value)
@@ -224,6 +238,41 @@ defineExpose({ handleFile, retry, clear })
       </div>
     </div>
 
+    <!-- 视频（M1.8 课程视频）：宽幅播放器预览 -->
+    <div v-else-if="variant === 'video'" class="image-block video-block">
+      <div class="image-preview video-preview">
+        <video
+          v-if="hasValue"
+          :src="currentUrl"
+          class="video-preview-player"
+          controls
+          preload="metadata"
+          data-test="uploaded-video"
+        />
+        <span v-else class="image-fallback">
+          <el-icon><Document /></el-icon>
+          未上传视频
+        </span>
+      </div>
+      <div class="image-copy">
+        <div class="action-row">
+          <el-upload
+            :show-file-list="false"
+            :auto-upload="true"
+            :accept="resolvedAccept"
+            :disabled="uploading"
+            :http-request="handleHttpRequest"
+            :before-upload="beforeUpload"
+          >
+            <el-button :icon="Upload" :loading="uploading">{{ uploadLabel }}</el-button>
+          </el-upload>
+          <el-button v-if="hasValue" link type="danger" :icon="Delete" @click="clear">移除</el-button>
+        </div>
+        <p class="hint muted">{{ helperText }}</p>
+        <p v-if="hasValue" class="current muted">当前：{{ displayName }}<template v-if="displaySize"> · {{ displaySize }}</template></p>
+      </div>
+    </div>
+
     <!-- 文档：文件行 + 打开/预览提示 -->
     <div v-else class="document-block">
       <div class="document-row" :class="{ 'is-filled': hasValue }">
@@ -328,6 +377,17 @@ defineExpose({ handleFile, retry, clear })
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+.video-preview {
+  background: #0f172a;
+}
+
+.video-preview-player {
+  width: 100%;
+  height: 100%;
+  max-height: 135px;
+  background: #0f172a;
 }
 
 .image-fallback {

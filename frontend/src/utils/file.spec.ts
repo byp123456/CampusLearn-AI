@@ -37,13 +37,15 @@ describe('文件扩展名与展示工具', () => {
     expect(formatFileSize(undefined)).toBe('—')
   })
 
-  it('按 bizType 返回 accept 与大小上限', () => {
+  it('按 bizType 返回 accept 与大小上限（M1.8 含课程视频）', () => {
     expect(acceptForBizType('AVATAR')).toContain('.png')
     expect(acceptForBizType('COURSE_COVER')).not.toContain('.pdf')
     expect(acceptForBizType('COURSE_DOC')).toContain('.pdf')
+    expect(acceptForBizType('COURSE_VIDEO')).toBe('.mp4,.webm')
     expect(maxSizeMBForBizType('AVATAR')).toBe(5)
     expect(maxSizeMBForBizType('COURSE_COVER')).toBe(5)
     expect(maxSizeMBForBizType('COURSE_DOC')).toBe(20)
+    expect(maxSizeMBForBizType('COURSE_VIDEO')).toBe(100)
   })
 
   it('文件种类：扩展名优先、content-type 兜底，并给出预览能力', () => {
@@ -54,12 +56,16 @@ describe('文件扩展名与展示工具', () => {
     expect(fileKind('', 'a.docx')).toBe('word')
     expect(fileKind('', 'a.pptx')).toBe('slide')
     expect(fileKind('image/webp')).toBe('image')
+    expect(fileKind('', 'a.mp4')).toBe('video')
+    expect(fileKind('video/webm')).toBe('video')
     expect(fileKind('application/zip', 'a.bin')).toBe('other')
 
     expect(fileKindLabel('pdf')).toBe('PDF')
     expect(fileKindLabel('word')).toBe('Word 文档')
+    expect(fileKindLabel('video')).toBe('视频')
     expect(canPreviewInBrowser('pdf')).toBe(true)
     expect(canPreviewInBrowser('text')).toBe(true)
+    expect(canPreviewInBrowser('video')).toBe(true)
     expect(canPreviewInBrowser('word')).toBe(false)
     expect(canPreviewInBrowser('slide')).toBe(false)
   })
@@ -88,6 +94,20 @@ describe('上传前本地校验（镜像后端 FileService）', () => {
     expect(
       validateUploadFile({ name: 'a.pdf', size: 21 * 1024 * 1024 }, { bizType: 'COURSE_DOC' })
     ).toContain('20MB')
+  })
+
+  it('课程视频（M1.8）：仅 mp4/webm，上限 100MB', () => {
+    expect(validateUploadFile({ name: 'a.mp4', size: 1024 }, { bizType: 'COURSE_VIDEO' })).toBeNull()
+    expect(validateUploadFile({ name: 'a.webm', size: 1024 }, { bizType: 'COURSE_VIDEO' })).toBeNull()
+    expect(
+      validateUploadFile({ name: 'a.mov', size: 1024 }, { bizType: 'COURSE_VIDEO' })
+    ).toContain('不支持的文件类型')
+    expect(
+      validateUploadFile(
+        { name: 'a.mp4', size: 101 * 1024 * 1024 },
+        { bizType: 'COURSE_VIDEO' }
+      )
+    ).toBe('文件大小不能超过 100MB（当前 101 MB）')
   })
 
   it('maxSizeMB 可覆盖默认上限', () => {

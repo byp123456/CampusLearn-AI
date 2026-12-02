@@ -54,6 +54,8 @@ public interface CourseConverter {
     @Mapping(target = "chapterId", source = "id")
     @Mapping(target = "title", source = "title")
     @Mapping(target = "sortOrder", expression = "java(chapter.getSortOrder() == null ? 0 : chapter.getSortOrder())")
+    @Mapping(target = "videoUrl", source = "videoUrl")
+    @Mapping(target = "freePreview", expression = "java(chapter.getFreePreview() != null && chapter.getFreePreview())")
     ChapterVO toChapter(CourseChapter chapter);
 
     default List<String> normalizeTags(List<String> tags) {
@@ -64,4 +66,5 @@ public interface CourseConverter {
         return dateTime == null ? null : dateTime.atZone(ZoneId.of("Asia/Shanghai")).toOffsetDateTime();
     }
 }
+
 

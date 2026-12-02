@@ -10,5 +10,7 @@ public record CourseDocumentVO(
         String url,
         String contentType,
         long sizeBytes,
-        int sortOrder) {
+        int sortOrder,
+        boolean freePreview) {
 }
+

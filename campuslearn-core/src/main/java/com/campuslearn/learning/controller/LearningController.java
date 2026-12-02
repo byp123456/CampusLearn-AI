@@ -12,6 +12,9 @@ import com.campuslearn.learning.vo.LearningCourseDetailVO;
 import com.campuslearn.learning.vo.LearningRecordVO;
 import com.campuslearn.learning.vo.MyLearningItemVO;
 import com.campuslearn.learning.vo.ProgressReportVO;
+import com.campuslearn.course.api.CourseDocumentInfo;
+
+import java.util.List;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -76,4 +79,10 @@ public class LearningController {
     public ApiResponse<ContinueLearningVO> continueLearning() {
         return ApiResponse.ok(learningService.continueLearning());
     }
+
+    @GetMapping("/courses/{courseId}/documents")
+    public ApiResponse<List<CourseDocumentInfo>> documents(@PathVariable long courseId) {
+        return ApiResponse.ok(learningService.documents(courseId));
+    }
 }
+

@@ -59,7 +59,8 @@ class CourseDevDataSeederTest {
         assertThat(courses).allSatisfy(course -> {
             assertThat(course.getStatus()).isEqualTo(CourseStatus.ON_SHELF);
             assertThat(course.getTeacherId()).isEqualTo(10L);
-            assertThat(course.getStudentCount()).isPositive();
+            // MAJ-05：种子学生人数必须为 0（V8 之后不得写静态演示人数，AC-T-07 干净库成立）
+            assertThat(course.getStudentCount()).isZero();
             assertThat(course.getTags()).isNotEmpty();
         });
         assertThat(courses).extracting(Course::getTitle).doesNotHaveDuplicates();

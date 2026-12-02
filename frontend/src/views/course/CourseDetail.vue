@@ -1,13 +1,18 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowLeft, Reading, ShoppingCart } from '@element-plus/icons-vue'
+import { ArrowLeft, Lock, Reading, ShoppingCart, VideoPlay } from '@element-plus/icons-vue'
 
 import { fetchCourseDetail } from '@/api/course'
 import { fetchCourseDocuments } from '@/api/courseDocuments'
 import { ApiError, toUserMessage } from '@/api/errors'
 import { enrollCourse, fetchLearningCourseDetail } from '@/api/learning'
-import type { CourseDetail, CourseDocumentVO } from '@/api/types'
+import type {
+  CourseChapter,
+  CourseDetail,
+  CourseDocumentVO,
+  LearningChapterProgress
+} from '@/api/types'
 import { COURSE_STATUS_META, DIFFICULTY_LABELS } from '@/config/courseOptions'
 import { useAuthStore } from '@/stores/auth'
 import { formatDateTime } from '@/utils/datetime'
@@ -37,6 +42,15 @@ const documentsLoading = ref(false)
 const enrolled = ref(false)
 const enrollmentKnown = ref(false)
 const enrolling = ref(false)
+/** M1.8 免费试看：当前展开的原生视频播放器章节 ID（同时只播放一个）。 */
+const playingChapterId = ref<number | null>(null)
+/**
+ * 已开通学生：学习详情中的逐章进度（含全量 videoUrl）。
+ *
+ * MAJ-08/D-L-18：公开课程详情对非管理视角会裁剪非试看章节 videoUrl（服务端安全默认），
+ * 已开通学生的全量视频地址必须从 `GET /learning/courses/{id}` 获取并按 chapterId 合并。
+ */
+const learningChapters = ref<Record<number, LearningChapterProgress>>({})
 
 const courseId = computed(() => {
   const raw = Array.isArray(route.params.id) ? route.params.id[0] : route.params.id
@@ -49,8 +63,8 @@ const difficultyLabel = computed(() => {
   return difficulty ? (DIFFICULTY_LABELS[difficulty] ?? difficulty) : '—'
 })
 const isOnShelf = computed(() => course.value?.status === 'ON_SHELF')
-/** 购买入口面向学生账号（ADMIN 用于管理查看）；教师/运营不参与购买。 */
-const purchasableRole = computed(() => auth.role === 'STUDENT' || auth.role === 'ADMIN')
+/** 购买入口面向所有登录角色（教师/运营也可作为学习者购买，D-L-17）。 */
+const purchasableRole = computed(() => auth.isAuthenticated)
 const teacherName = computed(
   () => course.value?.teacher?.nickname || course.value?.teacherName || '讲师待定'
 )
@@ -102,6 +116,59 @@ async function loadDocuments(id: number): Promise<void> {
   }
 }
 
+// ---------------------------------------------------------------------------
+// M1.8 免费试看：试看章节可播放 videoUrl；非试看且未开通 → 锁定提示（去开通学习）
+// ---------------------------------------------------------------------------
+
+/** 章节是否锁定：非试看章节且未开通学习 → 仅展示锁定提示。 */
+function chapterLocked(chapter: CourseChapter): boolean {
+  return !chapter.freePreview && !enrolled.value
+}
+
+/**
+ * 章节可播放的视频地址。
+ *
+ * 已开通学生优先使用学习详情中的全量 videoUrl（MAJ-08 服务端对公开详情裁剪非试看直链）；
+ * 游客/未开通仅能拿到 freePreview 章节的公开 videoUrl。
+ */
+function chapterVideoUrl(chapter: CourseChapter): string | null {
+  return learningChapters.value[chapter.chapterId]?.videoUrl ?? chapter.videoUrl ?? null
+}
+
+function chapterActionIcon(chapter: CourseChapter) {
+  return chapterLocked(chapter) ? Lock : VideoPlay
+}
+
+function chapterActionLabel(chapter: CourseChapter): string {
+  if (chapterLocked(chapter)) {
+    return auth.isAuthenticated ? '去开通学习' : '登录后试看'
+  }
+  if (!chapterVideoUrl(chapter)) {
+    return '暂无视频'
+  }
+  return playingChapterId.value === chapter.chapterId ? '收起播放' : '播放视频'
+}
+
+/**
+ * 章节展开/收起试看视频。
+ *
+ * - 试看章节（或已开通）→ 原生 `<video controls>` 内联播放；
+ * - 非试看且未开通 → 提示并走学习入口（enroll → 3003 时引导购买）。
+ */
+function toggleChapter(chapter: CourseChapter): void {
+  if (chapterLocked(chapter)) {
+    notifyWarning('该章节非免费试看：开通学习后可观看完整视频与查看全部资料')
+    void handleLearning()
+    return
+  }
+  if (!chapterVideoUrl(chapter)) {
+    notifyInfo('该章节暂未上传课时视频')
+    return
+  }
+  playingChapterId.value =
+    playingChapterId.value === chapter.chapterId ? null : chapter.chapterId
+}
+
 function documentKindLabel(document: CourseDocumentVO): string {
   return fileKindLabel(fileKind(document.contentType, document.url))
 }
@@ -114,14 +181,21 @@ function documentKindLabel(document: CourseDocumentVO): string {
 async function probeEnrollment(id: number): Promise<void> {
   enrolled.value = false
   enrollmentKnown.value = false
+  learningChapters.value = {}
   if (!auth.isAuthenticated) {
     return
   }
   try {
-    await fetchLearningCourseDetail(id)
+    const detail = await fetchLearningCourseDetail(id)
     if (courseId.value === id) {
       enrolled.value = true
       enrollmentKnown.value = true
+      // 合并全量章节 videoUrl（公开详情已按 MAJ-08 裁剪非试看章节直链）
+      const chapters: Record<number, LearningChapterProgress> = {}
+      for (const chapter of detail.chapters ?? []) {
+        chapters[chapter.chapterId] = chapter
+      }
+      learningChapters.value = chapters
     }
   } catch (error) {
     if (courseId.value !== id) {
@@ -202,6 +276,8 @@ async function load(): Promise<void> {
   documentsLoading.value = false
   enrolled.value = false
   enrollmentKnown.value = false
+  learningChapters.value = {}
+  playingChapterId.value = null
   try {
     course.value = await fetchCourseDetail(id)
     void loadDocuments(id)
@@ -250,10 +326,7 @@ function handlePurchase(): void {
     notifyWarning('课程未上架，暂不可购买')
     return
   }
-  if (!purchasableRole.value) {
-    notifyInfo('教师/运营账号不参与购买，请使用学生账号体验下单')
-    return
-  }
+
   // F6：跳转确认下单页（幂等键在该页生成）。
   router.push({ name: 'checkout', params: { courseId: course.value.courseId } }).catch(() => undefined)
 }
@@ -342,15 +415,64 @@ watch(courseId, () => void load(), { immediate: true })
             <el-empty v-else description="讲师暂未填写课程简介" :image-size="72" />
           </section>
 
-          <section class="detail-section surface">
+          <section class="detail-section surface" data-test="course-chapters">
             <h2 class="section-heading">
               课程章节
               <span class="section-count">{{ chapters.length }}</span>
             </h2>
+            <p class="muted chapter-hint">
+              标有「试看」的章节可免费播放视频；未开通学习的非试看章节仅展示目录与锁定提示。
+            </p>
             <ol v-if="chapters.length > 0" class="chapter-list">
-              <li v-for="(chapter, index) in chapters" :key="chapter.chapterId" class="chapter-item">
-                <span class="chapter-index">{{ String(index + 1).padStart(2, '0') }}</span>
-                <span class="chapter-title">{{ chapter.title }}</span>
+              <li v-for="(chapter, index) in chapters" :key="chapter.chapterId" class="chapter-wrap">
+                <div
+                  class="chapter-item"
+                  :class="{ 'is-locked': chapterLocked(chapter) }"
+                  :data-test="`chapter-item-${chapter.chapterId}`"
+                >
+                  <span class="chapter-index">{{ String(index + 1).padStart(2, '0') }}</span>
+                  <div class="chapter-main">
+                    <div class="chapter-title-line">
+                      <span class="chapter-title">{{ chapter.title }}</span>
+                      <el-tag
+                        v-if="chapter.freePreview"
+                        type="warning"
+                        effect="plain"
+                        size="small"
+                        data-test="free-preview-tag"
+                      >
+                        试看
+                      </el-tag>
+                      <el-tag v-if="chapterVideoUrl(chapter)" type="success" effect="plain" size="small">
+                        视频
+                      </el-tag>
+                    </div>
+                    <p v-if="chapterLocked(chapter)" class="muted chapter-lock-hint">
+                      <el-icon><Lock /></el-icon>
+                      非试看章节：开通学习后可观看完整视频与查看全部资料
+                    </p>
+                  </div>
+                  <el-button
+                    size="small"
+                    :type="chapterLocked(chapter) ? 'warning' : 'primary'"
+                    :plain="chapterLocked(chapter)"
+                    :icon="chapterActionIcon(chapter)"
+                    :disabled="!chapterLocked(chapter) && !chapterVideoUrl(chapter)"
+                    :data-test="`chapter-action-${chapter.chapterId}`"
+                    @click="toggleChapter(chapter)"
+                  >
+                    {{ chapterActionLabel(chapter) }}
+                  </el-button>
+                </div>
+                <video
+                  v-if="playingChapterId === chapter.chapterId && chapterVideoUrl(chapter)"
+                  class="chapter-video"
+                  :src="chapterVideoUrl(chapter) ?? undefined"
+                  controls
+                  autoplay
+                  preload="metadata"
+                  data-test="chapter-video-player"
+                />
               </li>
             </ol>
             <el-empty v-else description="章节信息将在课程发布后同步" :image-size="72" />
@@ -366,6 +488,7 @@ watch(courseId, () => void load(), { immediate: true })
               <span class="section-count">{{ documents.length }}</span>
             </h2>
             <p class="muted resource-hint">
+              游客与未开通学习者仅能看到「试看」资料；开通学习后可在学习详情页查看全部课程资料。
               PDF / 文本可直接在浏览器预览；Word / PPT 需下载后查看（课程资料由授课教师上传）。
             </p>
             <div v-if="documentsLoading" class="resource-skeleton">
@@ -379,7 +502,18 @@ watch(courseId, () => void load(), { immediate: true })
               >
                 <span class="resource-kind">{{ documentKindLabel(document) }}</span>
                 <div class="resource-main">
-                  <span class="resource-title">{{ document.title }}</span>
+                  <span class="resource-title">
+                    {{ document.title }}
+                    <el-tag
+                      v-if="document.freePreview"
+                      type="warning"
+                      effect="plain"
+                      size="small"
+                      data-test="document-free-preview-tag"
+                    >
+                      试看
+                    </el-tag>
+                  </span>
                   <span class="muted resource-size">
                     {{ formatFileSize(document.sizeBytes) }} ·
                     {{ documentPreviewable(document) ? '浏览器可预览' : '下载后查看' }}
@@ -450,7 +584,7 @@ watch(courseId, () => void load(), { immediate: true })
             <p v-else-if="purchasableRole" class="stage-hint">
               下单后进入订单详情；local 环境可使用「模拟支付」完成支付。
             </p>
-            <p v-else class="stage-hint">当前角色为教师/运营账号，不参与购买。</p>
+            <p v-else class="stage-hint">登录后即可购买课程。</p>
 
             <el-button text class="back-link" :icon="ArrowLeft" @click="backToList">继续浏览课程</el-button>
 
@@ -616,7 +750,19 @@ watch(courseId, () => void load(), { immediate: true })
   white-space: pre-line;
 }
 
+.chapter-hint {
+  margin-bottom: 12px;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
 .chapter-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.chapter-wrap {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -624,12 +770,17 @@ watch(courseId, () => void load(), { immediate: true })
 
 .chapter-item {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
   padding: 11px 14px;
   border: 1px solid var(--cl-border);
   border-radius: 10px;
   background: #fbfdff;
+}
+
+.chapter-item.is-locked {
+  background: #f8fafc;
 }
 
 .chapter-index {
@@ -639,9 +790,38 @@ watch(courseId, () => void load(), { immediate: true })
   font-weight: 700;
 }
 
+.chapter-main {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.chapter-title-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
 .chapter-title {
   color: var(--cl-text);
   font-size: 14px;
+}
+
+.chapter-lock-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+}
+
+.chapter-video {
+  width: 100%;
+  max-height: 420px;
+  border-radius: 10px;
+  background: #0f172a;
 }
 
 .resource-hint {
@@ -690,6 +870,9 @@ watch(courseId, () => void load(), { immediate: true })
 }
 
 .resource-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   overflow: hidden;
   color: var(--cl-ink);
   font-weight: 600;
@@ -833,3 +1016,4 @@ watch(courseId, () => void load(), { immediate: true })
   }
 }
 </style>
+

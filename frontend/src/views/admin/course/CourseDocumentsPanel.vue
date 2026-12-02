@@ -33,6 +33,8 @@ const pendingUrl = ref('')
 const pendingFileId = ref<number | undefined>(undefined)
 const title = ref('')
 const sortOrder = ref('0')
+/** M1.8：免费试看（游客/未开通学生仅能看到试看文档） */
+const freePreview = ref(false)
 const adding = ref(false)
 const addError = ref('')
 const deletingId = ref<number | null>(null)
@@ -76,6 +78,7 @@ function resetPending(): void {
   pendingFileId.value = undefined
   title.value = ''
   sortOrder.value = '0'
+  freePreview.value = false
   addError.value = ''
 }
 
@@ -117,7 +120,8 @@ async function addDocument(): Promise<void> {
     await addCourseDocument(props.courseId, {
       fileId: pendingFileId.value,
       title: trimmedTitle,
-      sortOrder: order
+      sortOrder: order,
+      freePreview: freePreview.value
     })
     notifySuccess('课程文档已添加')
     resetPending()
@@ -212,6 +216,15 @@ watch(
           <span class="field-label">排序（≥0）</span>
           <el-input v-model="sortOrder" inputmode="numeric" maxlength="6" data-test="document-sort" />
         </label>
+        <label class="field field-preview">
+          <span class="field-label">免费试看</span>
+          <el-switch
+            v-model="freePreview"
+            active-text="试看"
+            inactive-text="仅学习者"
+            data-test="document-free-preview"
+          />
+        </label>
         <el-button
           class="add-button"
           type="primary"
@@ -226,6 +239,7 @@ watch(
 
       <p class="api-hint muted">
         接口：<code>POST /api/v1/files</code> → <code>POST /api/v1/courses/{{ courseId }}/documents</code>
+        （body 含 <code>freePreview</code>：试看文档对游客开放，其余文档仅已开通学习者可见）
       </p>
       <p v-if="addError" class="inline-error">{{ addError }}</p>
     </div>
@@ -261,6 +275,14 @@ watch(
         </div>
         <el-tag size="small" effect="plain" :type="previewable(document) ? 'success' : 'info'">
           {{ previewable(document) ? '可预览' : '需下载' }}
+        </el-tag>
+        <el-tag
+          size="small"
+          effect="plain"
+          :type="document.freePreview ? 'warning' : 'info'"
+          :data-test="`document-preview-tag-${document.documentId}`"
+        >
+          {{ document.freePreview ? '试看' : '仅学习者' }}
         </el-tag>
         <a
           class="doc-open"
@@ -320,10 +342,14 @@ watch(
 
 .meta-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 140px auto;
+  grid-template-columns: minmax(0, 1fr) 120px 170px auto;
   gap: 12px;
   align-items: end;
   margin-top: 14px;
+}
+
+.field-preview :deep(.el-switch) {
+  height: 32px;
 }
 
 .field {

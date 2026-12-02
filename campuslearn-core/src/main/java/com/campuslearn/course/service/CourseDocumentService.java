@@ -65,6 +65,7 @@ public class CourseDocumentService {
         document.setFileId(file.getId());
         document.setTitle(request.title());
         document.setSortOrder(request.sortOrder() == null ? 0 : request.sortOrder());
+        document.setFreePreview(Boolean.TRUE.equals(request.freePreview()));
         document.setUploaderId(user.userId());
         try {
             documentMapper.insert(document);
@@ -77,11 +78,17 @@ public class CourseDocumentService {
     public List<CourseDocumentVO> list(long courseId) {
         // 复用课程可见性：未上架课程对游客 3002，本人教师/管理员可见
         courseQueryService.detail(courseId);
-        List<CourseDocument> documents = documentMapper.selectList(new LambdaQueryWrapper<CourseDocument>()
+        boolean manager = canManageDocuments(courseId);
+        LambdaQueryWrapper<CourseDocument> wrapper = new LambdaQueryWrapper<CourseDocument>()
                 .eq(CourseDocument::getCourseId, courseId)
                 .orderByAsc(CourseDocument::getSortOrder)
                 .orderByAsc(CourseDocument::getId)
-                .last("LIMIT 100"));
+                .last("LIMIT 100");
+        if (!manager) {
+            // 免费试看语义：游客/未开通学生仅能看到 freePreview 文档，全量文档走学习模块权益校验接口
+            wrapper.eq(CourseDocument::getFreePreview, true);
+        }
+        List<CourseDocument> documents = documentMapper.selectList(wrapper);
         if (documents.isEmpty()) {
             return List.of();
         }
@@ -110,10 +117,28 @@ public class CourseDocumentService {
         documentMapper.deleteById(documentId);
     }
 
+    private boolean canManageDocuments(long courseId) {
+        var current = CurrentUser.optional();
+        if (current.isEmpty()) {
+            return false;
+        }
+        UserPrincipal user = current.get();
+        if (user.role() == Role.ADMIN || user.role() == Role.OPERATOR) {
+            return true;
+        }
+        if (user.role() == Role.TEACHER) {
+            Course course = courseQueryService.requireCourse(courseId);
+            return Objects.equals(course.getTeacherId(), user.userId());
+        }
+        return false;
+    }
+
     private CourseDocumentVO toVO(CourseDocument document, FileRecord file) {
         return new CourseDocumentVO(document.getId(), file.getId(), document.getTitle(), file.getUrl(),
                 file.getContentType(), file.getSizeBytes(),
-                document.getSortOrder() == null ? 0 : document.getSortOrder());
+                document.getSortOrder() == null ? 0 : document.getSortOrder(),
+                Boolean.TRUE.equals(document.getFreePreview()));
     }
 }
+
 

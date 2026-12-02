@@ -71,6 +71,8 @@ public interface LearningConverter {
     @Mapping(target = "lastPositionSec", expression = "java(progress.getLastPositionSec() == null ? 0 : progress.getLastPositionSec())")
     @Mapping(target = "lastStudiedAt", expression = "java(toOffsetDateTime(progress.getLastStudiedAt()))")
     @Mapping(target = "completedAt", expression = "java(toOffsetDateTime(progress.getCompletedAt()))")
+    @Mapping(target = "videoUrl", source = "chapter.videoUrl")
+    @Mapping(target = "freePreview", source = "chapter.freePreview")
     ChapterProgressVO toChapter(LearningChapterProgress progress, CourseLearningInfo.ChapterInfo chapter);
 
     @Mapping(target = "courseId", source = "enrollment.courseId")
@@ -106,3 +108,4 @@ public interface LearningConverter {
         return dateTime == null ? null : dateTime.atZone(ZoneId.of("Asia/Shanghai")).toOffsetDateTime();
     }
 }
+

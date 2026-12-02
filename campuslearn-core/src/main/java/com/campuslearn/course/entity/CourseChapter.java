@@ -27,9 +27,18 @@ public class CourseChapter {
 
     private Integer sortOrder;
 
+    private String videoUrl;
+
+    private Boolean freePreview;
+
+    private Boolean deleted;
+
+    private LocalDateTime deletedAt;
+
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;
 
     @TableField(fill = FieldFill.INSERT_UPDATE)
     private LocalDateTime updatedAt;
 }
+

@@ -18,6 +18,7 @@ public record CourseLearningInfo(
         List<String> tags,
         List<ChapterInfo> chapters) {
 
-    public record ChapterInfo(long chapterId, String title, int sortOrder) {
+    public record ChapterInfo(long chapterId, String title, int sortOrder, String videoUrl, boolean freePreview) {
     }
 }
+

@@ -70,6 +70,17 @@ class LearningProgressMergerTest {
     }
 
     @Test
+    void nonTerminalStatusShouldNeverDeriveCompleted() {
+        // MAJ-06：软删除后「剩余章节全部完成」也不得被统计/读路径推导为 COMPLETED
+        assertThat(LearningProgressMerger.deriveNonTerminalStatus(100, 1))
+                .isEqualTo(LearningStatus.IN_PROGRESS);
+        assertThat(LearningProgressMerger.deriveNonTerminalStatus(0, 0))
+                .isEqualTo(LearningStatus.NOT_STARTED);
+        assertThat(LearningProgressMerger.deriveNonTerminalStatus(50, 0))
+                .isEqualTo(LearningStatus.IN_PROGRESS);
+    }
+
+    @Test
     void outOfOrderReportsShouldConvergeToMax() {
         // 模拟乱序/重复上报：最终状态必须等于最大百分比（幂等，AC-L-04）
         Random random = new Random(42);

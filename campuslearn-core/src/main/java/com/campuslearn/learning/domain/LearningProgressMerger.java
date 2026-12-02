@@ -5,6 +5,9 @@ import com.campuslearn.common.enums.LearningStatus;
 /**
  * 学习进度合并领域逻辑（纯函数，可单测）：
  * 百分比只增不减、状态单向前进、完成状态服务端推导（D-L-02/D-L-03）。
+ *
+ * <p>MAJ-06/D-L-19：课程级统计口径统一为「当前未删除章节」——读路径与上报路径共用本类，
+ * 且非终态推导**不会**产生 COMPLETED（完成只能来自本次上报的完成迁移，软删除不得误完成）。
  */
 public final class LearningProgressMerger {
 
@@ -51,6 +54,17 @@ public final class LearningProgressMerger {
             return 0;
         }
         return Math.min(100, (int) Math.round(progressSum * 1.0 / totalChapters));
+    }
+
+    /**
+     * 非终态推导（MAJ-06）：有进度/已完成章节即 IN_PROGRESS，否则 NOT_STARTED；<b>永不返回 COMPLETED</b>。
+     *
+     * <p>完成状态是历史事实且只能由 {@code reportProgress} 的完成迁移写入；软删除章节后
+     * 即使剩余章节都已完成，也不能在统计/读路径把它一次性推导为 COMPLETED。
+     */
+    public static LearningStatus deriveNonTerminalStatus(int progressPercent, int completedChapters) {
+        return progressPercent > 0 || completedChapters > 0
+                ? LearningStatus.IN_PROGRESS : LearningStatus.NOT_STARTED;
     }
 
     /**

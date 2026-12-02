@@ -19,8 +19,8 @@
 | 宪法 | `AGENTS.md` | 红线与纪律，最高优先级 |
 | 选型 | `TECH_STACK.md` | 版本锁定 |
 | 需求规格 | `CampusLearn_AI_PRD.md` | 功能/非功能验收口径 |
-| 接口契约 | `Implements.md` + `docs/openapi/v1.yaml` | 字段级单一事实源（OpenAPI 随 M1 落地） |
-| 接口契约草案（未编码模块） | `docs/openapi/*-draft.yaml`（当前：`learning-v1.2-draft.yaml`） | **不得并入 `v1.yaml`**：`OpenApiConsistencyTest` 对 yaml 与实际路由双向校验，未编码时并入会红测；实现落地时合并并删除草案 |
+| 接口契约 | `Implements.md` + `docs/openapi/v1.yaml` | 字段级单一事实源（`Implements.md` v1.3.1 + OpenAPI v1.3.1；`OpenApiConsistencyTest` 双向校验 yaml ↔ 实际路由） |
+| 契约变更流程 | `Implements.md` §18 CHANGELOG + `docs/openapi/v1.yaml` `info.version` | 实现先于契约时在阶段 G8 回填（v1.3 已回填 M1.6/M1.8）；**未实现模块不得先并入 OpenAPI**（避免一致性测试红测） |
 | 环境事实 | `docs/00-environment.md` | 命令、端口、既有决策 |
 | 阶段 Spec | `docs/spec/Mx-*.md` | 目标/边界/验收 |
 | TDD 计划 | `docs/plan/Mx-*.md` | 任务、依赖、写作用域 |
@@ -63,6 +63,7 @@ G8 沉淀（Spec/决策/验证/审查归档，回填 knowledge base）
 - [ ] 新增/修改 SQL 附 `EXPLAIN`（数据量、索引命中、是否全表扫描）
 - [ ] 红线自查 RED-01～07 逐条「未触碰」或「已人工审批」
 - [ ] `git diff` 已审查；无 `-DskipTests`、无硬编码密钥、无空 catch、无 `BeanUtils.copyProperties`、无 `javax.*`
+- [ ] 契约回填：`Implements.md` / `docs/openapi/v1.yaml` / PRD / FE Spec 与本次实现一致（G8 沉淀项）
 - [ ] 未验证项 / 红色门禁项显式登记（禁止静默放过）
 
 ## 5. 证据格式（不接受自述）
@@ -87,22 +88,28 @@ $ <命令原文>
 
 | 例外 | 影响 | 处置 |
 | --- | --- | --- |
-| 本机无 Docker | `./mvnw verify` 的 Testcontainers 链路不可执行 | D-01：集成测试先跑本地真实 MySQL 8；容器链路保留代码，最终补跑 |
-| Redis 7.x 未就绪 | M1 会话/缓存相关验证阻塞 | M0 不依赖；M1 前必须提供 7.x 实例 |
-| PostgreSQL + pgvector 未安装 | M2 AI 检索验证阻塞 | M2 前必须提供独立 PG 实例（RED-02） |
+| 本机无 Docker | `./mvnw verify` 的 Testcontainers 链路不可执行 | D-01：集成测试先跑本地真实 MySQL 8；容器链路保留代码，最终补跑（红色门禁项，已登记） |
+| Redis 7.x 未就绪 | 交付基线复核 | **已由 D-04 缓解**：开发/测试用本机 Redis 3.2.100；M4 前必须用 7.x 复跑 |
+| Maven 本地仓库在工作区外 + Schannel TLS 受限 | M2 首次依赖下载受阻 | ✅ **已解决（2026-12-02）**：用户开放 `danger-full-access`；M2 依赖已预取缓存（见 `docs/00-environment.md` §6.1） |
 
 ## 8. 阶段状态
 
 | 阶段 | Spec | 计划 | 编码 | 验证 | 审查 | 人类审批 | 状态 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| M0 底座 | `docs/spec/M0-core.md` v0.3 | `docs/plan/M0-tdd.md` | ✅ 完成（12 commits，HEAD `3e445e7`，60 tests） | ✅ G4 R3 PASS（60 tests，HEAD `3e445e7`） | ✅ G5 R3 终审：接受 D-M0-10 残余后可进审批 | ✅ 人类 G7 已批准发布（2026-11-30，接受 D-M0-10 残余） | **已发布，进入 M1** |
-| M1 业务闭环 | `docs/spec/M1-business.md` | `docs/plan/M1-tdd.md` | 🚧 M1 后端（160 tests）与前端 F1–F9（185 tests）功能完成；限流/EXPLAIN/审计查询已补；剩余契约测试矩阵、OpenAPI、M1 独立验证与审查门禁 | - | - | ✅ 已批准（RED-04 D-M1-03 专项已批） | 进行中 |
-| M1.5 前端（Web） | `docs/spec/FE-mvp.md` | `docs/plan/FE-tdd.md` | ✅ F1–F9 完成（185 tests，生产构建无 mock-pay） | - | - | ✅ 已批准 | 功能完成，待门禁 |
-| M1.6 资料/权限/文件 | `docs/spec/M1.6-profile-role-upload.md` | `docs/plan/M1.6-tdd.md` | ✅ 后端+前端完成（202 tests / 233 tests，OSS 真实上传） | - | - | ✅ 用户已批准（2026-12-01） | ✅ **G7 已发布**（2026-12-01 用户批准，接受 A-1～A-6） |
-| M1.7 学习模块 | `docs/spec/M1.7-learning.md` v0.1 | -（待 G1 审批后拆 TDD） | ⏸ **先不动代码**（用户 2026-12-01 要求：先文档与契约） | - | - | ⏳ 待人类审批（D-L-01～10 + 契约 §19） | 文档/契约草案阶段：`Implements.md` §19 + OpenAPI 草案 + PRD/AGENTS/TECH_STACK 已修订 |
-| M2 AI 答疑 | - | - | - | - | - | - | 未开始 |
-| M3 推荐与运营 | - | - | - | - | - | - | 未开始 |
+| M0 底座 | `docs/spec/M0-core.md` v0.3 | `docs/plan/M0-tdd.md` | ✅ 完成（12 commits，HEAD `3e445e7`，60 tests） | ✅ G4 R3 PASS（60 tests） | ✅ G5 R3 终审：接受 D-M0-10 残余后可进审批 | ✅ G7 已批准发布（2026-11-30，接受 D-M0-10 残余） | ✅ 已发布 |
+| M1 业务闭环 | `docs/spec/M1-business.md` | `docs/plan/M1-tdd.md` | ✅ 完成（后端 202 tests） | ✅ G4 R3 PASS WITH RISKS（202 tests） | ✅ G5 R3 APPROVE WITH FINDINGS（无代码 blocking） | ✅ G7 已批准发布（2026-12-01，接受 A-1～A-6） | ✅ 已发布 |
+| M1.5 前端（Web） | `docs/spec/FE-mvp.md` | `docs/plan/FE-tdd.md` | ✅ F1–F9 完成（185 tests，生产构建无 mock-pay） | ✅ 随 M1 G4 | ✅ 随 M1 G5 | ✅ 随 M1 G7（2026-12-01） | ✅ 已发布 |
+| M1.6 资料/权限/文件 | `docs/spec/M1.6-profile-role-upload.md` | `docs/plan/M1.6-tdd.md` | ✅ 后端+前端完成（202 tests / 233 tests，OSS 真实上传） | ✅ 随 M1 G4 | ✅ 随 M1 G5 | ✅ 随 M1 G7 发布（2026-12-01，接受 A-1～A-6） | ✅ 已发布 |
+| M1.7 学习模块 | `docs/spec/M1.7-learning.md` | `docs/plan/M1.7-tdd.md` | ✅ 后端 47 类/234 tests + 前端 44 文件/299 tests（E2E 20/20） | ✅ G4 R3 PASS WITH RISKS | ✅ G5 复审通过 | ✅ **G7 已发布**（2026-12-01，接受 A-L1～A-L12） | ✅ 已发布 |
+| M1.8 教师学习管理 | `docs/spec/M1.8-teacher-learning.md` v0.2 | `docs/plan/M1.8-tdd.md` | ✅ 后端 58 类/322 tests + 前端 52 文件/347 tests（G5 修复轮自测全绿；E2E smoke 见 `docs/evidence/self-M1.8-fix.md`） | ⏳ 待 G4 r2 全量复跑 | ✅ G5 审查完成 → 修复轮完成（`docs/reviews/M1.8-review.md` BLK-01～05/MAJ-01～08 已修，待 G5 复审） | ✅ P0 范围已批准（2026-12-02）；D-L-18～22 待 G7 追认 | 🚧 待 G4 r2/G5 复审/G7 |
+| M2 AI 答疑 | `docs/spec/M2-ai-chat.md` v0.2 · 评测 `docs/spec/M2-eval-set.md` | `docs/plan/M2-tdd.md` v0.2（T2.0–T2.17） | -（排期 A：M1.8 G7 后开始） | - | - | ✅ **G1 已批准**（2026-12-02 用户："批准 M2 + 排期 A"） | 前置环境 ✅ 2026-12-02 就绪（PG18.7+pgvector0.8.7、DashScope 实测 200、M2 依赖已缓存）；**排期 A：先收尾 M1.8 门禁再编码** |
+| M3 推荐与运营 | - | - | - | - | - | - | 未开始（画像数据侧已就绪：`user_learning_profiles` + `LearningProfileApi`） |
 | M4 硬化 | - | - | - | - | - | - | 未开始 |
+
+
+
+
+
 
 
 

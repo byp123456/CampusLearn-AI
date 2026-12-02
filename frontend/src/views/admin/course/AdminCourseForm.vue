@@ -14,6 +14,8 @@ import { confirmAction } from '@/utils/confirm'
 import { notifyError, notifyInfo, notifySuccess, notifyWarning } from '@/utils/feedback'
 import { formatPrice, yuanToCent } from '@/utils/money'
 import CourseDocumentsPanel from './CourseDocumentsPanel.vue'
+import CourseChaptersPanel from './CourseChaptersPanel.vue'
+import CourseSalesCard from './CourseSalesCard.vue'
 import {
   COURSE_FORM_RULES,
   COURSE_TAG_MAX_COUNT,
@@ -289,6 +291,8 @@ watch(
             <span v-if="availableStatusActions.length === 0" class="muted">当前状态无可用操作</span>
           </div>
         </section>
+
+        <CourseSalesCard :course-id="courseId" :course-title="currentCourse.title" />
       </template>
 
       <el-form
@@ -391,6 +395,11 @@ watch(
           </span>
         </div>
       </el-form>
+
+      <CourseChaptersPanel
+        v-if="isEdit && currentCourse && courseId > 0"
+        :course-id="courseId"
+      />
 
       <CourseDocumentsPanel
         v-if="isEdit && currentCourse && courseId > 0"

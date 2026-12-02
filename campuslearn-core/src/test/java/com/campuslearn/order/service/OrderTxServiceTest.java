@@ -52,13 +52,15 @@ class OrderTxServiceTest {
     private OrderNoGenerator orderNoGenerator;
     @Mock
     private AuditService auditService;
+    @Mock
+    private org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     private OrderTxService orderTxService;
 
     @BeforeEach
     void setUp() {
         orderTxService = new OrderTxService(orderMapper, historyMapper, paymentMapper, refundMapper,
-                orderNoGenerator, auditService, 30);
+                orderNoGenerator, auditService, eventPublisher, 30);
     }
 
     @Test
@@ -76,6 +78,7 @@ class OrderTxServiceTest {
         verify(paymentMapper).insert(paymentCaptor.capture());
         assertThat(paymentCaptor.getValue().getStatus()).isEqualTo(PaymentStatus.SUCCESS);
         verify(historyMapper).insert(any(OrderStatusHistory.class));
+        verify(eventPublisher).publishEvent(any(com.campuslearn.order.api.OrderPaidEvent.class));
     }
 
     @Test
@@ -197,4 +200,5 @@ class OrderTxServiceTest {
         return order;
     }
 }
+
 

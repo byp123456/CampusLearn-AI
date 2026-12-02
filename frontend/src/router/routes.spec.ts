@@ -13,22 +13,34 @@ function routeByName(name: string): RouteRecordRaw | undefined {
 }
 
 describe('路由角色声明（F6–F9 / AC-FE-09）', () => {
-  it('下单与订单页需要登录，且限定 STUDENT/ADMIN', () => {
+  it('下单与订单页需要登录，且所有登录角色均可购买（D-L-17）', () => {
     for (const name of ['checkout', 'orders', 'order-detail']) {
       const route = routeByName(name)
       expect(route, `${name} 路由缺失`).toBeTruthy()
       expect(route?.meta?.requiresAuth).toBe(true)
-      expect(route?.meta?.roles).toEqual(['STUDENT', 'ADMIN'])
+      expect(route?.meta?.roles).toEqual(['STUDENT', 'TEACHER', 'OPERATOR', 'ADMIN'])
     }
   })
 
   it('管理端课程路由允许 TEACHER/OPERATOR/ADMIN', () => {
-    for (const name of ['admin-courses', 'admin-course-new', 'admin-course-edit']) {
+    for (const name of [
+      'admin-courses',
+      'admin-course-new',
+      'admin-course-edit',
+      'admin-course-students'
+    ]) {
       const route = routeByName(name)
       expect(route, `${name} 路由缺失`).toBeTruthy()
       expect(route?.meta?.requiresAuth).toBe(true)
       expect(route?.meta?.roles).toEqual(['TEACHER', 'OPERATOR', 'ADMIN'])
     }
+  })
+
+  it('学生学习进度路由（M1.8）：/admin/courses/:courseId/students', () => {
+    const route = routeByName('admin-course-students')
+    expect(route?.path).toBe('admin/courses/:courseId/students')
+    expect(route?.meta?.title).toBe('学生学习进度')
+    expect(route?.component).toBeTruthy()
   })
 
   it('用户/订单/审计仅 ADMIN', () => {
@@ -76,3 +88,5 @@ describe('路由角色声明（F6–F9 / AC-FE-09）', () => {
     expect(routeByName('learning-detail')?.path).toBe('learning/:courseId')
   })
 })
+
+

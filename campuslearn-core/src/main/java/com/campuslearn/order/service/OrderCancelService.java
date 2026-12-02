@@ -23,11 +23,10 @@ public class OrderCancelService {
 
     public OrderDetailVO cancel(long orderId, String reason) {
         var user = CurrentUser.get();
-        if (user.role() == Role.TEACHER || user.role() == Role.OPERATOR) {
-            throw new BizException(ErrorCode.FORBIDDEN);
-        }
+        // 所有登录角色本人均可取消自己的订单（教师/运营也可作为学习者购买，D-L-17）
         boolean admin = user.role() == Role.ADMIN;
         orderTxService.cancel(orderId, user.userId(), admin, reason);
         return orderQueryService.detail(orderId);
     }
 }
+

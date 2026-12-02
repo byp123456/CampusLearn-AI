@@ -1,7 +1,8 @@
-# CampusLearn AI 需求规格说明书 v1.0
+# CampusLearn AI 需求规格说明书 v1.1
 
 > 依据《AGENTS.md》《TECH_STACK.md》生成；面向校招项目 / 毕业设计 / 原型到小规模上线。  
-> 本文档同时是产品 PRD 与工程需求基线：功能可验收、架构红线可检查、AI 质量可评测。
+> 本文档同时是产品 PRD 与工程需求基线：功能可验收、架构红线可检查、AI 质量可评测。  
+> v1.1（2026-12-02）：回填 M1.6/M1.7/M1.8 已交付需求（资料/角色/文件、学习模块、教师学习管理），保持 M2–M4 需求不变。
 
 ---
 
@@ -10,9 +11,9 @@
 | 项 | 内容 |
 |---|---|
 | 项目代号 | CampusLearn AI |
-| 文档版本 | v1.0 |
-| 生成日期 | 2026-11-30 |
-| 参考输入 | `/mnt/agents/upload/AGENTS.md`、`/mnt/agents/upload/TECH_STACK.md` |
+| 文档版本 | v1.1（2026-12-02 修订：回填 M1.6/M1.7/M1.8 已交付需求） |
+| 生成日期 | 2026-11-30（v1.0）；2026-12-02（v1.1 增量回填） |
+| 参考输入 | `/mnt/agents/upload/AGENTS.md`、`/mnt/agents/upload/TECH_STACK.md`、`docs/spec/M1.6/M1.7/M1.8`、`Implements.md` v1.3 |
 | 架构基线 | 模式 B：模块化单体 + 独立 `ai-service`，不做全量微服务 |
 | 技术基线 | Java 21 LTS、Spring Boot 3.3.x、MyBatis-Plus 3.5.x、MySQL 8.0、Redis 7.x、Spring AI Alibaba、DashScope qwen-max/qwen-plus、PostgreSQL + pgvector、Resilience4j 2.x |
 | 验证基线 | `./mvnw clean compile`、 `./mvnw test`、 `./mvnw verify`、 `./mvnw clean package`、 `cd ai-service && ./mvnw clean verify`；禁止 `-DskipTests` |
@@ -38,6 +39,7 @@
 |---|---|---|---|
 | 业务闭环 | 用户可注册/登录，浏览课程，创建并支付/取消订单，看到订单状态流转 | 核心链路 E2E 通过；重复下单被唯一索引/幂等拦截 | P0 |
 | 学习闭环 | 选课/购课后可学习；章节进度幂等推进；学习记录可追溯；完成状态准确 | 重复/乱序上报进度不倒退；完成状态服务端推导且不可逆；学习行为画像可回溯 | P0 |
+| 教学内容闭环 | 教师可管理章节/课时、免费试看、课时视频，并查看学生学习进度与课程销量 | 章节 CRUD/排序/软删 `force` 生效；试看权限隔离；学生进度/销量仅教师本人/运营/管理员可见 | P0 |
 | AI 答疑可信 | 答疑必须返回课程文档引用；低置信走兜底 | 评测集引用命中率 ≥ 90%；低置信 query 不强行生成；兜底链路可演示 | P0 |
 | AI 可用性 | DashScope 超时/熔断时业务不崩 | 模拟超时 → 熔断 → FAQ/本地简化回答/热门课程，链路全通；有命令与测试回显 | P0 |
 | 推荐可解释 | 新用户可得到同专业热门；有行为后规则/相似课程可解释；LLM 不阻塞主推荐 | 推荐主响应不依赖 LLM 成功；解释文本标注“由 AI 生成，仅供学习参考” | P1 |
@@ -51,7 +53,7 @@
 | 角色 | 诉求 | 典型场景 |
 |---|---|---|
 | 学生/学习者 | 找课、买课、问课程问题、获得解释性推荐 | 注册选专业/兴趣 → 看课程详情 → 下单 → 学习页提问 → 看引用来源与推荐 |
-| 教师/运营 | 维护课程与知识库，管理 FAQ，观察答疑质量 | 上传课程文档/FAQ → 触发知识库入库 → 查看低置信问题并补充材料 |
+| 教师/运营 | 维护课程内容与知识库，观察学习与答疑质量 | 维护章节/课时/视频/试看 → 查看学生学习进度与销量 → 上传课程文档（M2 入库）→ 查看低置信问题并补充材料 |
 | 管理员 | 用户、订单、课程上下架、敏感操作审计 | 课程上下架、订单退款审核、查看 traceId 串联日志 |
 | 系统/AI 服务 | 稳定运行、故障隔离、可降级、可观测 | DashScope 超时自动熔断；Redis 缓存低置信问题；Actuator/日志暴露健康状态 |
 
@@ -64,6 +66,8 @@
 - Web 管理端/学习端后端 API；小程序/前端如存在，仅通过同一 API 接入。
 - 业务单体模块：`user`、`course`、`order`、`learning`、`common`、`config`；模块间 Java Service 接口调用。
 - 学习模块（M1.7，2026-12-01 新增）：选课/开通、章节进度（幂等）、学习记录、完成状态、学习行为画像（供 M3 推荐读取）；契约见 `Implements.md` §19，规格见 `docs/spec/M1.7-learning.md`。
+- 教师学习管理（M1.8，2026-12-02 新增）：章节/课时 CRUD、排序、软删除 `force`、免费试看、课时视频、学生学习进度（只读）、课程销量统计、学习人数校准；规格见 `docs/spec/M1.8-teacher-learning.md`。
+- 资料/角色/文件（M1.6，2026-12-01 交付）：个人信息页扩展（用户名/邮箱/密码/头像，敏感修改需当前密码、改密吊销会话）、ADMIN 角色变更、OSS 文件上传（头像/封面/文档/视频）、课程预览文档。
 - `ai-service`：`chat` 答疑编排、`rag` 检索、`recommend` 重排解释、`fallback` 降级、`config`。
 - MySQL 业务数据、Redis 缓存/会话/低置信短时缓存、独立 PostgreSQL + pgvector 向量库。
 - DashScope qwen-max/qwen-plus；可配置切换；可选 Ollama 本地兜底。
@@ -77,16 +81,18 @@
 - 不在 `ai-service` 直接连接业务 MySQL；业务数据经业务单体内部接口获取。
 - 不引入 Milvus/Qdrant；不上自己训练/微调模型；不在无行为数据时强行上 CF/embedding 复杂模型。
 - RocketMQ、完整链路追踪、Prometheus 告警不作为起步强依赖；如时间不足，用同步调用 + 降级 + 可解释设计表达取舍。
-- 学习模块不做：直播/作业/考试/证书/打卡、视频 DRM 与强反作弊、退款后学习权实时回收（登记为演进项）、学习数据后台删除。
+- 学习模块不做：直播/作业/考试/证书/打卡、视频 DRM 与强反作弊、学习数据后台删除。
+- 教师答疑管理（提问/回答/FAQ/转 AI）与课程审核状态机归 M2；退款后学习权回收（D-L-01）为 P1 演进项。
 
 ### 4.3 模块总览与设计点（面试叙事统一口径）
 
 | 模块 | 核心功能 | 关键设计点（面试可讲） | 与 AI 的关系 |
 | --- | --- | --- | --- |
-| 用户 `user` | 注册/登录、资料、角色权限、冻结/注销 | Redis 会话即时吊销；脱敏 VO；RBAC；乐观锁 | 专业/兴趣标签 → 推荐冷启动信号 |
-| 课程 `course` | 目录/详情/CRUD/上下架/预览文档 | 分页守门；乐观锁；cache-aside；上下架可见性 | 课程标签/难度 → 推荐候选与答疑检索范围 |
-| 订单 `order` | 下单/支付回调/取消/退款/我的订单 | `Idempotency-Key` + 唯一索引双保险；状态机；事务边界 | 已购关系 → 学习权与答疑课程范围 |
-| **学习 `learning`** | **选课/购课后学习、章节进度、学习记录、完成状态** | **学习进度幂等更新（唯一索引 + 单调合并）；进度与课程章节关联；学习行为是推荐的重要信号** | **学习行为写入画像（本地 outbox + 异步聚合），供 M3 推荐只读使用；学习链路不依赖 AI** |
+| 用户 `user` | 注册/登录、资料、角色权限、冻结/注销；资料扩展（用户名/邮箱/密码/头像） | Redis 会话即时吊销；脱敏 VO；RBAC；乐观锁；敏感修改需当前密码 | 专业/兴趣标签 → 推荐冷启动信号 |
+| 课程 `course` | 目录/详情/CRUD/上下架/预览文档/**章节课时、免费试看、课时视频** | 分页守门；乐观锁；cache-aside；上下架可见性；软删除保留学习进度 | 课程标签/难度 → 推荐候选与答疑检索范围 |
+| 订单 `order` | 下单/支付回调/取消/退款/我的订单/**课程销量统计** | `Idempotency-Key` + 唯一索引双保险；状态机；事务边界；支付成功自动开通学习 | 已购关系 → 学习权与答疑课程范围 |
+| **学习 `learning`** | **选课/购课后学习、章节进度、学习记录、完成状态；教师端学生学习进度** | **学习进度幂等更新（唯一索引 + 单调合并）；进度与课程章节关联；学习行为是推荐的重要信号** | **学习行为写入画像（本地 outbox + 异步聚合），供 M3 推荐只读使用；学习链路不依赖 AI** |
+| 文件/内容 `file` | 头像/封面/文档/视频上传；OSS 公共读直链 | 类型 + 大小 + magic number 校验；UUID 命名 | 课程文档/视频 → M2 RAG 知识库素材 |
 | AI 答疑 `chat` | 检索 → 组装 prompt → 引用返回；低置信兜底 | 引用强制；阈值兜底；Resilience4j 超时熔断可执行 | 核心 AI 能力，不拖垮业务 |
 | 知识库 `rag` | 文档入库/检索/删除同步 | 幂等入库；独立 pgvector；下架同步 SLO | 答疑检索与 embedding |
 | 推荐 `recommend` | 冷启动规则/相似课程/LLM 重排解释 | 规则召回可解释；LLM 不入召回主链路、不阻塞主响应 | LLM 仅 Top-5 重排与解释（REC-03） |
@@ -197,6 +203,21 @@
 | LEARN-07 | 教师/运营课程学习概览：学习人数、完成率、平均进度 | P1 | 教师仅本人课程；聚合查询命中索引 |
 | LEARN-08 | 退款后学习权回收 | P1（演进） | 由订单退款事件触发学习档案暂停；本期显式登记为已知缺口（D-L-01） |
 
+### 6.10 已交付增量需求（M1.6 / M1.8，2026-12-02 回填）
+
+> 以下需求已实现（M1.6 于 2026-12-01 发布；M1.8 代码/前端/E2E 完成、待门禁），此处回填以保持 PRD 与实现一致；契约见 `Implements.md` v1.3。编号沿用 `USER/COURSE/ORDER/LEARN` 域，括号内为阶段 Spec 内部编号。
+
+| 编号 | 需求 | 优先级 | 验收标准 |
+| --- | --- | --- | --- |
+| USER-05 | 个人信息页扩展（M1.6 F14）：用户名/邮箱/密码/头像/专业/兴趣标签；敏感修改需当前密码；改密吊销全部会话 | P0 | 当前密码错误 401/2001；重复用户名/邮箱 4001；改密后旧 token 401 |
+| USER-06 | 角色权限管理（M1.6 F15）：ADMIN 修改用户角色，禁止改自己，变更吊销会话 + 审计 | P0 | 非 ADMIN 403/2002；改自己 403；目标用户旧 token 失效；审计 `USER_ROLE_CHANGE` |
+| FILE-01 | 文件上传（M1.6 F16）：头像/课程封面/课程文档/课时视频；OSS 公开读 HTTPS；类型+大小+魔数校验 | P0 | 超限/类型不符 → 400/1001；KEY 形如 `yy/MM/dd/<uuid>.<ext>`；凭据仅环境变量（RED-06） |
+| COURSE-05 | 课程预览文档与免费试看（M1.6 F17）：教师本人/运营/管理员上传删除；游客/未开通仅试看，已开通看全量 | P0 | 公开列表仅 `freePreview`；全量文档经 learning 权益接口（LEARN-10）；越权 2002 |
+| COURSE-06 | 章节/课时管理（M1.8）：教师本人/运营/管理员 CRUD、排序、软删除、免费试看、课时视频 | P0 | 单层章节模型；有学习者删除未 `force` → 422/5001；学习进度保留、完成不回退 |
+| ORDER-05 | 课程销售统计（M1.8）：已支付订单数/金额/退款数；教师仅本人课程 | P0 | 教师越权 2002；金额单位为分；`student_count` 与学习档案数一致 |
+| LEARN-09 | 教师端学生学习进度（M1.8）：只读分页/状态筛选/昵称；教师本人/运营/管理员 | P1 | 学生访问 403/2002；分页正确；无 N+1 |
+| LEARN-10 | 学习全量文档（M1.8）：已开通学生可见全部课程文档（含非试看） | P0 | 未开通 3003；与公开试看列表互补 |
+
 ## 7. 非功能需求
 
 | 类别 | 要求 | 验收 |
@@ -217,10 +238,11 @@
 
 | 域 | 关键表/集合 | 关键约束/索引 | 备注 |
 |---|---|---|---|
-| 用户 | `user`、用户标签/角色 | username/email 唯一；手机号加密或脱敏存储 | 密码哈希不可逆；日志脱敏 |
-| 课程 | `course`、章节、课程标签、课程文档 | 上架状态索引；分类/专业/标签联合查询索引 | 详情/列表分页上限 |
-| 订单 | `order`、`order_item`/支付流水 | `user_id + course_id + 未完成状态` 唯一或等价幂等约束；订单号唯一；状态机索引 | 唯一索引/幂等变更人工审批 |
+| 用户 | `users`（含 password_changed_at）、用户标签/角色 | username/email 唯一；手机号加密或脱敏存储 | 密码哈希不可逆；日志脱敏 |
+| 课程 | `courses`、`course_chapters`（`video_url`/`free_preview`/`deleted`）、`course_documents`（`free_preview`） | 上架状态索引；分类/专业/标签联合查询索引；章节排序索引 | 详情/列表分页上限；章节软删除保留学习进度 |
+| 订单 | `orders`（含生成列 `active_flag`）、`payments`、`refunds` | `user_id + course_id + 未完成状态` 唯一或等价幂等约束；订单号唯一；状态机索引 | 唯一索引/幂等变更人工审批 |
 | 学习 | `learning_enrollments`、`learning_chapter_progress`、`learning_records`、`learning_signals`、`user_learning_profiles` | `user_id+course_id`、`user_id+chapter_id`、`event_id` 唯一；进度单调；outbox 游标 | 进度幂等；画像异步；只存学习衍生数据 |
+| 文件 | `files` | `file_key` 唯一；bizType/上传者；OSS 公共读 | 类型/大小魔数校验；引用方为课程文档/章节视频/头像 |
 | 会话/缓存 | Redis key 规范 | TTL 明确；低置信 query 缓存短 TTL；防重令牌一次性 | 不存敏感明文 |
 | 向量库 | `document`、`chunk`、`embedding` | `course_id`、上架过滤、`document_id+chunk_no` 唯一；pgvector HNSW | 独立 PostgreSQL，不连业务 MySQL |
 
@@ -232,10 +254,11 @@
 
 | 接口域 | 示例 | 关键要求 |
 |---|---|---|
-| Auth/User | `POST /api/auth/register`、`POST /api/auth/login`、`GET /api/users/me` | 统一返回；脱敏 VO；限流；错误码稳定 |
-| Course | `GET /api/courses`、`GET /api/courses/{id}`、运营 CRUD | 分页上限；缓存一致性说明；未上架访问控制 |
-| Order | `POST /api/orders`、`POST /api/orders/{id}/cancel`、支付回调 | 幂等键；状态机；回调验签；金额单位明确 |
-| Learning | `POST /api/v1/learning/courses/{id}/enroll`、`PUT /api/v1/learning/courses/{id}/chapters/{cid}/progress`、`GET /api/v1/learning/courses` | 进度幂等（唯一索引 + 单调合并）；完成状态服务端推导；学习链路不依赖 AI；字段级见 `Implements.md` §19 |
+| Auth/User | `POST /api/v1/auth/register`、`POST /api/v1/auth/login`、`GET/PUT /api/v1/users/me`、`PATCH /api/v1/admin/users/{id}/role` | 统一返回；脱敏 VO；限流；敏感修改需当前密码；角色变更吊销会话 |
+| File | `POST /api/v1/files`（AVATAR/COURSE_COVER/COURSE_DOC/COURSE_VIDEO） | 类型/大小/magic number 校验；OSS 公开读 HTTPS |
+| Course | `GET /api/v1/courses`、`GET /api/v1/courses/{id}`、课程/章节/文档 CRUD、`GET .../sales/stats` | 分页上限；未上架访问控制；试看权限；章节软删除 `force` |
+| Order | `POST /api/v1/orders`、`POST /api/v1/orders/{id}/cancel`、支付回调 | 幂等键；状态机；回调验签；金额单位明确；所有登录角色可购买（D-L-17） |
+| Learning | `POST /api/v1/learning/courses/{id}/enroll`、`PUT .../progress`、`GET .../courses`、`GET .../documents`、`GET /courses/{id}/learning/students` | 进度幂等（唯一索引 + 单调合并）；完成状态服务端推导；学习链路不依赖 AI；字段级见 `Implements.md` §19 |
 | AI Chat | `POST /api/ai/chat` 或内部 `ai-service/chat` | 必填 question、course_id 可选、trace_id；响应必含 citations/confidence/fallback |
 | RAG Admin | `POST /api/admin/rag/ingest`、`DELETE /api/admin/rag/documents/{id}` | 教师/运营权限；入库幂等；下架同步 |
 | Recommend | `GET /api/recommendations?userId=&scene=` | 主响应不依赖 LLM；解释可缺失但推荐不为空 |
@@ -293,12 +316,15 @@ cd ai-service && ./mvnw clean verify
 |---|---|---|
 | M0 底座 | 工程骨架、模块边界、统一返回/异常、日志 traceId、CI 命令 | 验证命令全绿；空模块边界符合 AGENTS.md |
 | M1 业务闭环 | 用户/课程/订单 P0；支付模拟；幂等与唯一索引 | 重复下单/重复回调被拦截；订单状态机测试通过 |
-| M1.7 学习模块（2026-12-01 新增） | 选课/开通、章节进度、学习记录、完成状态、学习行为画像 | 进度重复/乱序幂等；完成状态服务端推导且不可逆；画像异步可回溯；学习链路不依赖 AI |
-| M2 AI 答疑可信 | RAG 入库、检索、引用、置信度、低置信缓存、DashScope 韧性 | 评测集引用命中率达标；降级链路演练通过 |
+| M1.5 前端（Web） | 学生端 6 页 + 管理端 4 页；Vue 3 + Vite + Element Plus | 前后端联调通过；type-check/test/build 全绿 |
+| M1.6 资料/权限/文件 | 个人信息页、角色管理、OSS 上传、课程预览文档 | 改密吊销会话；上传魔数校验；试看权限隔离 |
+| M1.7 学习模块 | 选课/开通、章节进度、学习记录、完成状态、学习行为画像 | 进度重复/乱序幂等；完成状态服务端推导且不可逆；画像异步可回溯；学习链路不依赖 AI |
+| M1.8 教师学习管理 | 章节/课时 CRUD、排序、软删除、免费试看、课时视频、学生学习进度、销量统计 | 教师本人课程权限隔离；有学习者删除需 `force`；E2E 通过 |
+| M2 AI 答疑可信 | RAG 入库、检索、引用、置信度、低置信缓存、DashScope 韧性；教师答疑/审核状态机 | 评测集引用命中率达标；降级链路演练通过 |
 | M3 推荐与运营 | 冷启动推荐、Top-5 重排解释、FAQ/质量台最小版 | LLM 失败不空推荐；低置信 query 可运营处理 |
 | M4 硬化答辩 | 压测、EXPLAIN、安全脱敏、故障演练、文档 | 可完整演示“业务不依赖 AI 可用，但 AI 增强体验” |
 
-> M1.5（前端）/ M1.6（资料·权限·文件）/ M1.7（学习）为 M1 之后的增量里程碑，审批与阶段状态见 `docs/decisions.md`、`docs/01-process.md` §8；不改变 M2–M4 的含义。
+> M1.5/M1.6/M1.7/M1.8 为 M1 之后的增量里程碑，审批与阶段状态见 `docs/decisions.md`、`docs/01-process.md` §8；M2 起不改变原有范围（M1.8 中的教师答疑/审核状态机归入 M2）。
 
 ---
 
@@ -310,16 +336,21 @@ cd ai-service && ./mvnw clean verify
 | pgvector 性能不足 | chunk 规模/召回延迟超目标 | 调 `hnsw.ef_search`、重建索引、过滤下推；仍不足再评估 Qdrant | 演进而非起步 |
 | 订单一致性误改 | 有人提议改唯一索引/幂等 | 停止并人工审批；补影响分析与回滚方案 | 是，RED-04 |
 | 范围蔓延 | 提议引入注册中心/网关/分布式事务/Milvus | 引用第 4.2 与第 11 节拒绝或转入后续演进 | 多数是，RED-01/02 |
+| 契约/文档漂移 | 实现先于契约（如 M1.6/M1.8 先落代码后补文档） | 每阶段 G8 沉淀时回填 `Implements.md`/`docs/openapi/v1.yaml`/PRD/FE Spec，并在下一阶段 G1 前核对（v1.3 已完成一次回填） | 否 |
 
 ---
 
 ## 15. 开放问题（需确认，不猜）
+
+> v1.1 状态：以下问题已按 `docs/decisions.md` 冻结（D-03 冻结支付/文档格式/Ollama/评测集；D-FE-01 修订前端范围为交付 Web 前端），保留原文作为需求历史。
 
 1. 是否实现真实支付，还是原型仅模拟支付回调？默认建议：M1 用模拟回调，接口预留验签。
 2. 前端范围：Web、管理端是否必交？小程序是否仅 API 兼容？默认建议：本期以后端 API 为主。
 3. 知识库文档格式：PDF/Word/Markdown/视频字幕？默认建议：Markdown + PDF 文本层优先。
 4. 是否引入 Ollama 本地兜底？默认建议：做成可选 profile，不强依赖。
 5. 推荐埋点与评测集规模：默认建议先 50–200 条评测问题，埋点只留必需字段。
+
+**冻结结论（2026-12-02 现状）**：支付=模拟回调 + HMAC 验签（D-03）；前端=已交付 Web 学生端+管理端（D-FE-01，M1.5/M1.6/M1.7/M1.8）；小程序仅 API 兼容（未排期）；知识库格式=Markdown + PDF 文本层优先；Ollama=可选 profile；评测集=50–200 条。
 
 ---
 

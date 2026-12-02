@@ -1,9 +1,9 @@
-# CampusLearn AI 接口契约文档 v1.2（冻结候选版）
+# CampusLearn AI 接口契约文档 v1.3.1（冻结候选版）
 
-> 依据《CampusLearn_AI_PRD.md v1.0》与 v1.0 接口文档评审意见生成。  
-> 本版定位：**可冻结的前后端联调与验收契约**。v1.1 补齐错误响应体、幂等冲突语义、内部签名算法、SSE 帧序列、限流响应头、RAG 异步终态、审计结构、向后兼容规则与契约测试要求；**v1.2 增量新增学习模块（§19）**。  
-> 本文档以 OpenAPI 3.1 为字段单一事实源（附录给出 schema 组织方式），Markdown 负责业务语义、失败路径与红线映射。  
-> **v1.2 策略**：为不破坏既有章节编号引用，学习模块契约追加为 §19（原「一句话冻结原则」顺延为 §20）；v1.1 → v1.2 为**纯增量**，无 breaking change。学习模块 OpenAPI 草案先独立入仓（`docs/openapi/learning-v1.2-draft.yaml`），实现阶段合并进 `docs/openapi/v1.yaml`。
+> 依据《CampusLearn_AI_PRD.md》与各阶段 Spec 生成。  
+> 本版定位：**可冻结的前后端联调与验收契约**。v1.1 补齐错误响应体、幂等冲突语义、内部签名算法、SSE 帧序列、限流响应头、RAG 异步终态、审计结构、向后兼容规则与契约测试要求；v1.2 新增学习模块（§19）；**v1.3 回填 M1.6（资料/角色/文件/预览文档）并增量 M1.8（教师学习管理：章节/课时、免费试看、视频、学生学习进度、销量统计）；v1.3.1 为 M1.8 G5 修复轮最小修订（视频直链裁剪、章节统计口径、videoUrl 校验、销量口径、webm/流式上传）**。  
+> 本文档以 OpenAPI 3.1 为字段单一事实源（`docs/openapi/v1.yaml`，v1.3.1），Markdown 负责业务语义、失败路径与红线映射。  
+> **v1.3.1 策略**：纯语义回填 + 安全默认修复，不删除/收窄已发布字段、枚举或错误码；路径集合不变（`OpenApiConsistencyTest` 双向校验保持绿）。修复内容见 §18 CHANGELOG 与 `docs/evidence/self-M1.8-fix.md`。
 
 ---
 
@@ -14,8 +14,8 @@
 | 项      | 内容                                                    |
 | ------ | ----------------------------------------------------- |
 | 项目     | CampusLearn AI                                        |
-| 文档版本   | v1.2（冻结候选；v1.2 增量新增学习模块 §19）                          |
-| 生成日期   | 2026-12-01（v1.2 学习模块）                                |
+| 文档版本   | v1.3.1（冻结候选；v1.2 学习模块、v1.3 回填 M1.6 + 增量 M1.8、v1.3.1 M1.8 G5 修复轮语义修订） |
+| 生成日期   | 2026-12-02（v1.3.1 M1.8 修复轮修订）                                 |
 | 架构基线   | 模块化单体 + 独立 `ai-service`（模式 B）                         |
 | 鉴权方式   | 会话 Token（Redis），`Authorization: Bearer <token>`       |
 | 字符集    | UTF-8，`Content-Type: application/json; charset=UTF-8` |
@@ -287,19 +287,39 @@ X-Internal-Caller: business-monolith
 
 > 不含 password/salt/身份证全量；手机号/邮箱脱敏。
 
-### 3.5 更新资料 `PUT /api/v1/users/me`（USER-02，STUDENT+）
+### 3.5 更新资料 `PUT /api/v1/users/me`（USER-02 / M1.6 F14，登录用户）
 
-**请求**：`nickname`、`avatarUrl`、`major`、`interestTags`、`version`（可选乐观锁）。
+**请求**（只更新非 `null` 字段）
 
-**响应 200**：更新后 VO。**错误**：`1001`；`5001` 版本冲突。
+| 字段 | 类型 | 必填 | 规则 |
+| --- | --- | --- | --- |
+| nickname | string | 否 | ≤32 |
+| avatarUrl | string | 否 | URL，≤512（先经 `POST /api/v1/files` 上传，bizType=`AVATAR`） |
+| major | string | 否 | ≤64 |
+| interestTags | string[] | 否 | ≤10，每个 ≤16，去重归一 |
+| username | string | 否 | 4–32 位 `^[a-zA-Z0-9_]+$`；修改需 `currentPassword`；唯一 |
+| email | string | 否 | 邮箱格式，≤128；修改需 `currentPassword`；唯一 |
+| currentPassword | string | 否 | 修改用户名/邮箱/密码时**必填**；错误 → 401/2001 |
+| newPassword | string | 否 | 8–64 位含大小写+数字；修改后**吊销全部会话**（需重新登录） |
+| version | integer | 否 | 乐观锁；冲突 → 5001 |
+
+**响应 200**：更新后用户 VO（脱敏同 §3.4）。**错误**：`1001`；`2001` 当前密码错误；`4001` 用户名/邮箱已存在；`5001` 版本冲突。
 
 ### 3.6 冻结/注销用户 `PATCH /api/v1/admin/users/{userId}/status`（USER-04，ADMIN）
 
 **请求**：`status`（`ACTIVE`/`FROZEN`/`CANCELLED`）、`reason`（≤200）、`confirm`（冻结/注销必填 true）。
 
-**响应 200**：变更结果 + `auditId`。写操作落审计（第 13 节）。
+**响应 200**：变更结果 + `auditId`。写操作落审计（第 13 节），action：`USER_ACTIVATE`/`USER_FREEZE`/`USER_CANCEL`；冻结/注销即吊销会话（D-M1-22）。
 
 **错误**：`2003` 重复冻结；`3001` 不存在；`2002` 无权限；`1001` 未确认。
+
+### 3.7 修改用户角色 `PATCH /api/v1/admin/users/{userId}/role`（M1.6 F15，ADMIN）
+
+**请求**：`role`（`STUDENT`/`TEACHER`/`OPERATOR`/`ADMIN`，禁止 `GUEST`/`INTERNAL`）、`reason`（≤200）、`confirm`（必填 true）。
+
+**规则**：ADMIN 不能修改自己；变更即吊销目标用户全部会话；写审计 `USER_ROLE_CHANGE`（before/after hash）；角色未变化时幂等返回。
+
+**错误**：`1001` 参数/未确认；`2002` 无权限或修改自己；`3001` 用户不存在。
 
 ---
 
@@ -313,7 +333,11 @@ X-Internal-Caller: business-monolith
 
 ### 4.2 课程详情 `GET /api/v1/courses/{courseId}`（COURSE-02，GUEST+）
 
-**响应 200**：课程详情（基础信息、teacher、chapters、documentSummary、status、createdAt）。
+**响应 200**：课程详情（基础信息、teacherName、章节目录、documentSummary、status、createdAt）。
+
+`chapters[]` 字段：`chapterId`、`title`、`sortOrder`、`videoUrl`、`freePreview`（M1.8 新增；不含已软删除章节）。
+
+> **试看/播放口径（M1.8，v1.3.1 修订 / D-L-18）**：章节 `freePreview=true` 为免费试看，公开详情保留其 `videoUrl`；**非试看章节的 `videoUrl` 对非管理视角（游客 / 学生 / 非本人教师）一律返回 `null`**（服务端安全默认，前端「锁定」仅体验层）。教师本人 / OPERATOR / ADMIN 返回全量 `videoUrl`；**已开通学生通过 `GET /api/v1/learning/courses/{courseId}` 获取全量 videoUrl**（§19.4）。缓存保存完整快照、按调用方视角裁剪，不因缓存泄露。服务端视频签名 URL / 防盗链仍登记为 M4 硬化项（§17.5 演进）。全量课程文档见 §19.10。
 
 **错误**：`3001` 不存在；`3002` 未上架且非教师本人/管理员。
 
@@ -345,21 +369,98 @@ X-Internal-Caller: business-monolith
 
 > 下架后默认不参与答疑检索；检索侧同步 SLO 见 17.4。
 
-### 4.6 课程绑定知识库 `POST /api/v1/courses/{courseId}/documents`（COURSE-03，TEACHER/OPERATOR）
+### 4.6 课程预览文档与免费试看（M1.6，COURSE-05）
 
-**请求**：`documentIds`（1–50）、`enableForChat`（bool，默认 true）。
+> M1 阶段 §4.6 原「课程绑定知识库（documentIds/enableForChat）」**从未实现**，登记到 M2 RAG 阶段重做；M1.6 实际交付的「课程预览文档」覆盖本节。RAG 文档绑定/入库在 M2 契约中另行定义。
 
-**响应 200**：绑定结果列表。**错误**：`3001`；`2002`。
+#### 4.6.1 添加预览文档 `POST /api/v1/courses/{courseId}/documents`（TEACHER 本人/OPERATOR/ADMIN）
+
+**前置**：先调用 `POST /api/v1/files`（bizType=`COURSE_DOC`）拿到 `fileId`。
+
+**请求**
+
+| 字段 | 类型 | 必填 | 规则 |
+| --- | --- | --- | --- |
+| fileId | integer | 是 | 已上传的 COURSE_DOC 文件；教师只能引用本人上传的文件 |
+| title | string | 是 | 2–128 |
+| sortOrder | integer | 否 | ≥0，默认 0 |
+| freePreview | boolean | 否 | 默认 false；true 表示游客/未开通学生可见 |
+
+**响应 200**：`CourseDocumentVO { documentId, fileId, title, url, contentType, sizeBytes, sortOrder, freePreview }`（`url` 为 HTTPS 公开直链）。
+
+**错误**：`1001` 参数/文件类型不符；`2002` 非本人课程或非本人上传；`3001` 课程/文件不存在；`4001` 该文档已添加到课程。
+
+#### 4.6.2 预览文档列表 `GET /api/v1/courses/{courseId}/documents`（可见性同课程详情）
+
+- 游客/未开通学生：仅返回 `freePreview=true` 的文档（免费试看）。
+- 教师本人/OPERATOR/ADMIN：返回全部文档（含非试看）。
+- 响应按 `sortOrder, id` 升序，最多 100 条。
+
+#### 4.6.3 删除预览文档 `DELETE /api/v1/courses/{courseId}/documents/{documentId}`（TEACHER 本人/OPERATOR/ADMIN）
+
+物理删除文档关联（不删除 OSS 文件）。响应 `data: null`。**错误**：`3001` 文档不存在或不属于该课程；`2002` 非本人课程。
+
+### 4.7 章节/课时管理（M1.8，COURSE-06）
+
+> 单层模型：`course_chapters` 即原子学习单元（章节=课时），不引入二级 lessons（D-L-12，M2 演进）。权限：TEACHER 本人课程 / OPERATOR / ADMIN；教师非本人 → 403/2002。
+
+#### 4.7.1 教师端章节列表 `GET /api/v1/courses/{courseId}/chapters/manage?includeDeleted=false`
+
+**响应 200**：`[{ chapterId, title, sortOrder, videoUrl, freePreview, deleted, deletedAt }]`（含软删除项需 `includeDeleted=true`）。
+
+#### 4.7.2 新增章节/课时 `POST /api/v1/courses/{courseId}/chapters`
+
+**请求**：`title`（必填，2–128，M1.8 实际交付为 ≤128）、`sortOrder`（≥0，默认追加到末尾）、`videoUrl`（可选，**≤1024 且必须为 `http(s)://` 开头**；先经 `POST /api/v1/files` 上传 bizType=`COURSE_VIDEO`；空串/缺省表示无视频）、`freePreview`（bool，默认 false）。
+
+**响应 200**：ChapterAdminVO。**错误**：`1001`（含 videoUrl 超长/协议非法）；`2002`；`3001`。
+
+#### 4.7.3 更新章节/课时 `PUT /api/v1/courses/{courseId}/chapters/{chapterId}`
+
+**请求**：同新增字段，均为可选（`null` 表示不修改，空标题忽略；`videoUrl=""` 表示清空视频）。**响应 200**：ChapterAdminVO。**错误**：`1001`（含 videoUrl 超长/协议非法）；`2002`；`3001`。
+
+#### 4.7.4 章节排序 `PATCH /api/v1/courses/{courseId}/chapters/order`
+
+**请求**：`chapterIds`（非空数组，**单次 ≤200 且不得包含重复 id**）——必须与该课程**全部未删除章节**的 id 集合完全一致（数量 + 集合），按数组顺序重排 `sortOrder=1..N`；服务端单条批量 UPDATE 完成。
+
+**响应 200**：`data: null`。**错误**：`1001` 排序列表与章节不一致/含重复 id/超过 200；`2002`。
+
+#### 4.7.5 软删除章节/课时 `DELETE /api/v1/courses/{courseId}/chapters/{chapterId}?force=false`
+
+- 软删除：置 `deleted=true`、`deletedAt`；公开课程详情与管理列表默认不再返回；**已产生的学习进度/完成状态保留且不回退**。
+- 若课程已有学习者（`courses.student_count > 0`）且未传 `force=true` → **422/5001**（提示二次确认）。
+- **章节集合变化后的统计口径（D-L-19）**：新增/软删除提交后，服务端按课程**当前未删除章节**重算受影响学习档案的 `total_chapters/completed_chapters/progress_percent`（保留 COMPLETED 不降级；软删除不把非完成档案误置 COMPLETED）。学生端详情 / 教师端学生进度列表的 `totalChapters/completedChapters` 均以当前未删除章节为准。
+- **响应 200**：`data: null`。**错误**：`5001`（有学习者未传 `force=true`，422）；`2002`；`3001` 章节不存在（含对已软删除章节的重复删除/更新）。
+
+### 4.8 课程销售统计（M1.8，ORDER-05 / D-L-14）
+
+`GET /api/v1/courses/{courseId}/sales/stats`（TEACHER 本人课程/OPERATOR/ADMIN）
+
+**响应 200**
+
+```json
+{ "code": 0, "message": "OK",
+  "data": { "courseId": 20001, "paidOrderCount": 6, "paidAmountCent": 59400, "refundedOrderCount": 1 },
+  "traceId": "..." }
+```
+
+**规则（v1.3.1 明确口径 / MIN-05）**：
+- `paidOrderCount` / `paidAmountCent`：只统计**当前状态为 `PAID`** 的订单（不含已退款/退款中订单）；
+- `refundedOrderCount`：只统计**终态 `REFUNDED`** 的订单（`REFUNDING` 为退款事务内瞬态，不单列）；
+- 只读。`courses.student_count` 与学习档案数对齐（V8 校准、种子不写静态人数 D-L-22），开通学习成功后 +1（`CourseStatsApi`），并在事务提交后失效课程详情缓存。
+
+**错误**：`2001`；`2002` 教师非本人课程；`3001` 课程不存在。
 
 ---
 
 ## 5. 订单模块（FE-ORDER）
 
-### 5.1 创建订单 `POST /api/v1/orders`（ORDER-01/02，STUDENT）
+### 5.1 创建订单 `POST /api/v1/orders`（ORDER-01/02，登录用户均可；D-L-17）
+
+> **权限（D-L-17，2026-12-02 用户确认）**：`STUDENT`/`TEACHER`/`OPERATOR`/`ADMIN` 均可下单、取消/查看本人订单；教师/运营可作为学习者购买其他课程；ADMIN 管理视角走 §10.2。购买成功后自动开通学习（D-L-11）。
 
 **请求头**：`Idempotency-Key` 必填。
 
-**请求**：`courseId`（必填）、`couponId`（可选）、`remark`（≤200）。
+**请求**：`courseId`（必填）、`couponId`（可选；**本期占位，服务端忽略**，优惠券能力未实现）、`remark`（≤200）。
 
 **响应 201**
 
@@ -380,7 +481,7 @@ X-Internal-Caller: business-monolith
 - 事务内不调用 AI/远程推荐（ORDER-02）；Redis 防重 + DB 唯一双保险。
 - `4003` 同 Key 不同请求体；`3001`/`3002` 课程不存在/未上架；`5001` 已购买。
 
-### 5.2 我的订单 `GET /api/v1/orders`（ORDER-04，STUDENT）
+### 5.2 我的订单 `GET /api/v1/orders`（ORDER-04，登录用户本人；ADMIN 可按 userId 管理）
 
 **Query**：`page`、`pageSize`、`status`。仅本人；ADMIN 可按 `userId` 查。
 
@@ -517,7 +618,7 @@ data: {"confidence":0.82,"fallback":false,"traceId":"..."}
 
 > 主响应不依赖 LLM；LLM 失败仅 `explainAvailable=false`，推荐不为空（REC-03）。
 
-> **与学习模块的关系（v1.2）**：`scene=LEARNING` 的召回信号来自学习模块画像（`learning_signals` → `user_learning_profiles`：最近学习课程 / 标签权重 / 累计时长），推荐只**读**画像（`LearningProfileApi`），不反向侵入学习主链路；学习行为写入与聚合规则见 §19.9。冷启动无画像时回退规则（REC-01）。
+> **与学习模块的关系（v1.2）**：`scene=LEARNING` 的召回信号来自学习模块画像（`learning_signals` → `user_learning_profiles`：最近学习课程 / 标签权重 / 累计时长），推荐只**读**画像（`LearningProfileApi`），不反向侵入学习主链路；学习行为写入与聚合规则见 §19.11。冷启动无画像时回退规则（REC-01）。
 
 ### 7.2 埋点上报 `POST /api/v1/recommendations/events`（REC-04，STUDENT+）
 
@@ -722,6 +823,8 @@ data: {"confidence":0.82,"fallback":false,"traceId":"..."}
 | traceId    | string | 链路 ID                                             |
 | createdAt  | string | ISO-8601                                          |
 
+**已实现 action 清单**：`USER_ACTIVATE`/`USER_FREEZE`/`USER_CANCEL`/`USER_ROLE_CHANGE`（M1.6）、`COURSE_CREATE`/`COURSE_UPDATE`/`COURSE_STATUS`、`ORDER_REFUND`。章节/预览文档/学习行为当前不落审计（学习行为有 `learning_signals` 可追溯），是否需要审计在 M4 硬化阶段评估。
+
 - 审计记录**不可修改**，保留周期 ≥ 180 天；查询仅 ADMIN。
 
 ---
@@ -758,13 +861,17 @@ data: {"confidence":0.82,"fallback":false,"traceId":"..."}
 | 接口             | GUEST | STUDENT | TEACHER | OPERATOR | ADMIN | INTERNAL |
 | -------------- | ----- | ------- | ------- | -------- | ----- | -------- |
 | 注册/登录          | ✅     | -       | -       | -        | -     | -        |
-| 课程浏览           | ✅     | ✅       | ✅       | ✅        | ✅     | -        |
+| 课程浏览（列表/详情/预览文档） | ✅     | ✅       | ✅       | ✅        | ✅     | -        |
 | 课程 CRUD        | -     | -       | ✅(本人)   | ✅        | ✅     | -        |
-| 下单/取消          | -     | ✅       | -       | -        | ✅(管理) | -        |
+| 章节/课时管理（M1.8）   | -     | -       | ✅(本人课程) | ✅        | ✅     | -        |
+| 预览文档上传/删除（M1.6） | -     | -       | ✅(本人课程) | ✅        | ✅     | -        |
+| 文件上传（M1.6）      | -     | ✅(AVATAR) | ✅(全类型)  | ✅        | ✅     | -        |
+| 下单/取消/我的订单（D-L-17） | -     | ✅(本人)   | ✅(本人)  | ✅(本人)   | ✅(本人/管理) | -        |
 | 支付回调           | -     | -       | -       | -        | -     | ✅        |
+| 学习（选课/进度/记录/文档，本人） | -     | ✅       | ✅       | ✅        | ✅     | -        |
+| 课程学习概览/学生学习进度（P1） | -     | -       | ✅(本人课程) | ✅        | ✅     | -        |
+| 课程销售统计（M1.8）   | -     | -       | ✅(本人课程) | ✅        | ✅     | -        |
 | AI 答疑          | -     | ✅       | ✅       | ✅        | ✅     | -        |
-| 学习（选课/进度/记录，本人） | -     | ✅       | ✅       | ✅        | ✅     | -        |
-| 课程学习概览（P1）     | -     | -       | ✅(本人课程) | ✅        | ✅     | -        |
 | RAG 入库/检索      | -     | -       | ✅(本人课程) | ✅        | ✅     | -        |
 | FAQ/质量台        | -     | -       | -       | ✅        | ✅     | -        |
 | 用户/订单管理        | -     | -       | -       | -        | ✅     | -        |
@@ -778,6 +885,7 @@ data: {"confidence":0.82,"fallback":false,"traceId":"..."}
 - **每个接口最少用例**：1 正常、1 参数错误（校验 errors[]）、1 权限错误（401/403）。
 - **重点接口额外用例**：下单幂等冲突（4001/4003）、支付回调重复（幂等）、AI 降级（7002 → fallback 响应）、内部签名失败（2010/2011）、SSE 正常帧序与 error 帧。
 - **学习模块额外用例（v1.2）**：进度重复/乱序上报幂等（只前进不后退）、并发完成只计一次、完成状态服务端推导且不可逆、未开通 3003、选课并发幂等、画像 outbox 重放不重复计数、进度上报限流 429/6001。
+- **M1.6/M1.8 回填用例（v1.3）**：资料/角色/密码修改（当前密码、唯一性、改密吊销会话）、预览文档试看权限、章节 CRUD/排序/软删除 `force`（有学习者未 force → 5001）、视频上传类型/大小/魔数、学生学习进度与销量统计的教师归属校验（越权 2002）。
 - **降级链路测试**：模拟 DashScope 超时 → 熔断计数增加 → 返回 `fallbackType=OLLAMA/FAQ` → traceId 可串联（AI-05 证据）。
 - **禁止 H2 冒充**：Testcontainers 真实 MySQL/PG/Redis；禁止 `-DskipTests`。
 
@@ -815,6 +923,8 @@ PENDING_PAYMENT → EXPIRED
 | LearnStatus（v1.2） | `NOT_STARTED`/`IN_PROGRESS`/`COMPLETED`                          |
 | LearningRecordType（v1.2） | `START`/`PROGRESS`/`COMPLETE`                              |
 | LearningSignalType（v1.2，内部） | `ENROLL`/`CHAPTER_START`/`CHAPTER_PROGRESS`/`CHAPTER_COMPLETE`/`COURSE_COMPLETE` |
+| EntitlementSource（v1.2） | `FREE`/`PURCHASE`                                             |
+| FileBizType（v1.3） | `AVATAR`/`COURSE_COVER`/`COURSE_DOC`/`COURSE_VIDEO`               |
 
 ### 17.4 下架/删除同步 SLO
 
@@ -824,17 +934,21 @@ PENDING_PAYMENT → EXPIRED
 | 文档删除 | T+1 分钟内检索不可返回该文档 chunk | 同上                     |
 | 文档重入 | T+10 分钟内新版本可检索         | 任务终态 + 检索验证            |
 
-### 17.5 文件上传规范
+### 17.5 文件上传规范（M1.6 实际交付口径）
 
 | 项            | 规则                                                |
 | ------------ | ------------------------------------------------- |
 | Content-Type | `multipart/form-data`                             |
-| 字段名          | `file`                                            |
-| 大小上限         | 50MB                                              |
-| 类型白名单        | `pdf`/`md`/`docx`/`txt`                           |
-| 存储路径         | `oss://campuslearn/rag/{courseId}/{sha256}.{ext}` |
-| 失败 cleanup   | 上传成功但入库失败，保留文件 7 天供重试                             |
-| 安全           | 可选病毒扫描（演进项）；类型按扩展名 + magic number 双校验             |
+| 字段名          | `file` + `bizType`（必填）                              |
+| bizType      | `AVATAR`（任意登录用户）；`COURSE_COVER`/`COURSE_DOC`/`COURSE_VIDEO`（TEACHER 本人课程/OPERATOR/ADMIN） |
+| 大小上限         | 图片 ≤5MB；文档 ≤20MB；视频 ≤100MB；服务端 multipart 单文件 110MB / 请求体 120MB |
+| 类型白名单        | 图片 `jpg/jpeg/png/webp/gif`；文档 `pdf/md/markdown/docx/pptx/txt`；视频 `mp4/webm` |
+| 校验           | 扩展名 + **magic number** 双校验（文本类额外拒绝 NUL 字节），返回可信 Content-Type；**WebM 魔数为 EBML 字节 `1A 45 DF A3`（v1.3.1 修复）** |
+| 存储路径         | 阿里云 OSS 公共读：`yy/MM/dd/<uuid>.<ext>`，返回 HTTPS 公开直链 |
+| 上传方式         | **视频流式上传**：只读取文件头 512 字节做魔数校验，随后以输入流 + contentLength 交给 OSS（v1.3.1 / D-L-21，禁止 100MB 全量读入内存）；图片/文档仍为小文件 byte[] |
+| 引用方式         | 预览文档：`POST /courses/{id}/documents` 引用 `fileId`；章节视频：上传后把 URL 写入 `videoUrl` |
+| 失败 cleanup   | 上传成功但未被业务引用的文件暂无自动清理任务（M4 评估）                      |
+| 安全           | 病毒扫描、视频防盗链/播放鉴权为演进项（M4 硬化）                       |
 
 ### 17.6 OpenAPI schema 组织建议
 
@@ -858,15 +972,17 @@ Markdown 中字段表与 OpenAPI 对应；CI 做一致性校验，避免漂移�
 | ---- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---- |
 | v1.0 | 2026-11-30 | 初版联调基线                                                                                                                                                       | -    |
 | v1.1 | 2026-11-30 | 补齐统一错误响应体 + errors[]、Idempotency-Key 冲突语义、内部签名算法、限流响应头、SSE 帧序列与重连、RAG 异步终态与失败分类、审计结构、向后兼容四条规则、fallbackType 枚举、下架同步 SLO、契约测试要求、健康检查 liveness/readiness、指标命名冻结 | 契约强化 |
-| v1.2 | 2026-12-01 | **新增学习模块（§19）**：选课/开通（幂等）、我的学习、学习详情、章节进度（唯一索引 + 服务端单调合并，天然幂等）、学习记录（eventId 去重）、完成状态（服务端推导、不可逆）、继续学习/教师概览（P1）；同步新增错误码 3003、学习枚举、权限矩阵行、进度限流、幂等语义、学习行为画像与推荐关系；OpenAPI 草案独立入仓（`learning-v1.2-draft.yaml`）待实现阶段合并 | 增量 |
+| v1.2 | 2026-12-01 | **新增学习模块（§19）**：选课/开通（幂等）、我的学习、学习详情、章节进度（唯一索引 + 服务端单调合并，天然幂等）、学习记录（eventId 去重）、完成状态（服务端推导、不可逆）、继续学习/教师概览（P1）；同步新增错误码 3003、学习枚举、权限矩阵行、进度限流、幂等语义、学习行为画像与推荐关系；OpenAPI 草案独立入仓（`learning-v1.2-draft.yaml`），实现阶段已合并进 `v1.yaml` 并删除草案 | 增量 |
+| v1.3 | 2026-12-02 | **回填 M1.6 + 增量 M1.8**：§3.5 资料/用户名/邮箱/密码修改、§3.7 角色变更、§4.6 课程预览文档与免费试看、§4.7 章节/课时管理（CRUD/排序/软删除 force）、§4.8 课程销售统计、§19.9 学生学习进度（教师端）、§19.10 学习全量文档；同步 §13 审计 action 清单、§15 权限矩阵（含 D-L-17 购买权限）、§16 测试要求、§17.3 枚举（FileBizType/EntitlementSource）、§17.5 文件上传实际口径；学习模块 OpenAPI 草案已合并入 `v1.yaml`（v1.3.0）并删除草案文件 | 回填 + 增量 |
+| v1.3.1 | 2026-12-02 | **M1.8 G5 修复轮语义修订（D-L-18～22）**：§4.2 服务端裁剪非试看章节 videoUrl（教师本人/管理员全量，已开通学生走 §19.4）；§4.7.2/§4.7.3 videoUrl ≤1024 + `http(s)` 校验；§4.7.4 排序去重/≤200/批量更新；§4.7.5 章节数统计口径（当前未删除章节，软删不误完成）；§4.8 销量口径（paid=当前 PAID，refunded=REFUNDED）；§17.5 WebM EBML 魔数 + 视频流式上传；§19.2 支付自动开通 REQUIRES_NEW 语义；§19.4 学习详情返回全量 videoUrl 且课程级统计按当前章节；§19.9 学生进度统计口径 + 非法 status 1001。路径/字段/枚举不变（OpenAPI v1.3.1） | 修复修订 |
 
 ---
 
-## 19. 学习模块（FE-LEARN，v1.2 新增）
+## 19. 学习模块（FE-LEARN，v1.2 新增；v1.3 扩展教师端）
 
-> **v1.2 新增**：选课/购课后学习、章节进度、学习记录、完成状态；学习行为写入画像供推荐使用。
-> 契约详细规格与数据模型见 `docs/spec/M1.7-learning.md`；OpenAPI 草案见 `docs/openapi/learning-v1.2-draft.yaml`（实现阶段合并进 `v1.yaml` 后删除草案）。
-> **边界**：学习链路**不调用 `ai-service`**，AI 故障不影响学习；推荐只读学习画像（单向依赖）。学习数据仅本人可见。
+> 选课/购课后学习、章节进度、学习记录、完成状态；学习行为写入画像供推荐使用。
+> 契约详细规格与数据模型见 `docs/spec/M1.7-learning.md`；教师侧学习管理（章节/试看/视频/学生进度/销量）见 §4.7/§4.8 与 `docs/spec/M1.8-teacher-learning.md`。OpenAPI 已并入 `docs/openapi/v1.yaml`（v1.3.1）。
+> **边界**：学习链路**不调用 `ai-service`**，AI 故障不影响学习；推荐只读学习画像（单向依赖）。学习数据仅本人可见（教师端只读学生学习进度见 §19.9）。
 
 ### 19.0 模块与实现落位（「模块名 + Impl」命名契约）
 
@@ -878,7 +994,7 @@ Markdown 中字段表与 OpenAPI 对应；CI 做一致性校验，避免漂移�
 | REST 入口 | `LearningController` | `/api/v1/learning/**`；仅校验与路由，禁止业务逻辑、禁止直接依赖 Mapper |
 | Service 接口 | `LearningService` | 模块对外主服务 |
 | **Service 实现** | **`LearningServiceImpl`** | 事务边界；返回 VO，不返回 Entity |
-| 教师概览（P1） | `CourseLearningOverviewController` / `LearningOverviewService` / `LearningOverviewServiceImpl` | 教师本人课程校验 |
+| 教师概览（P1） | `CourseLearningOverviewController` / `LearningOverviewService` / `LearningOverviewServiceImpl` | 课程概览 + 学生学习进度（只读） |
 | 领域逻辑 | `LearningProgressMerger` | 纯函数：单调合并/完成推导/进度加权（可单测） |
 | 画像 outbox | `LearningSignalPublisher` | 事务内写 `learning_signals` |
 | 画像聚合 | `LearningProfileAggregator` | 事务后异步聚合 `user_learning_profiles`（幂等可重放） |
@@ -915,6 +1031,7 @@ Markdown 中字段表与 OpenAPI 对应；CI 做一致性校验，避免漂移�
 - 开通资格：存在 `PAID` 订单 **或** 免费课程（`priceCent=0` 且上架）；否则 `403`（3003）。
 - 课程不存在 → 3001；免费课未上架 → 3002；**已购但已下架允许开通**（权益优先）。
 - 幂等：`UNIQUE(user_id, course_id)`；重复/并发调用返回**同一学习档案**（200，不报 409）；开通时快照章节总数。
+- **支付成功自动开通（D-L-11 / v1.3.1 D-L-20）**：订单支付成功在事务内发布 `OrderPaidEvent`，learning 侧 AFTER_COMMIT 监听器调用独立 Bean 的 `REQUIRES_NEW` 新事务完成「档案 + `student_count +1` + outbox 信号」原子写，失败不阻塞支付（catch + 日志，订单详情「去学习」兜底）；重复回调幂等。
 
 **错误**：`1001`/`2001`/`3001`/`3002`/`3003`。
 
@@ -944,6 +1061,8 @@ Markdown 中字段表与 OpenAPI 对应；CI 做一致性校验，避免漂移�
 
 **响应 200**：课程级字段 + 逐章进度数组（示例仅示意 1 章，实际返回全部章节）。
 
+`chapters[]` 字段：`chapterId`、`title`、`sortOrder`、`progressPercent`、`status`、`lastPositionSec`、`lastStudiedAt`、`completedAt`、`videoUrl`、`freePreview`（M1.8 新增后两者）。
+
 ```json
 { "code": 0, "message": "OK",
   "data": { "courseId": 20001, "title": "Java 后端实战", "coverUrl": "...",
@@ -953,11 +1072,14 @@ Markdown 中字段表与 OpenAPI 对应；CI 做一致性校验，避免漂移�
             "chapters": [ { "chapterId": 30001, "title": "第 1 章 环境搭建", "sortOrder": 1,
                             "progressPercent": 100, "status": "COMPLETED", "lastPositionSec": 0,
                             "lastStudiedAt": "2026-12-01T10:02:00+08:00",
-                            "completedAt": "2026-12-01T10:02:00+08:00" } ] },
+                            "completedAt": "2026-12-01T10:02:00+08:00",
+                            "videoUrl": "https://.../yy/MM/dd/<uuid>.mp4", "freePreview": true } ] },
   "traceId": "..." }
 ```
 
-**规则**：未开通 → 3003；课程不存在 → 3001；已开通的下架课程仍可读（权益优先）；章节新增时未完成者刷新 `totalChapters` 并重算进度，已完成者保持 100。
+**规则**：未开通 → 3003；课程不存在 → 3001；已开通的下架课程仍可读（权益优先）；`chapters[]` 返回**全量章节 videoUrl**（含非试看章节，与 §4.2 公开详情裁剪互补，D-L-18）。
+
+**统计口径（v1.3.1 / D-L-19）**：`totalChapters` = 当前未删除章节数；`completedChapters` = 当前未删除章节中已完成数；`progressPercent` = 当前章节进度之和 / 当前章节数（四舍五入，上限 100）。已完成档案保持 `COMPLETED`/100 不降级；章节新增/软删除后由服务端按课程重算快照，软删除不会把非完成档案误置 `COMPLETED`。
 
 **错误**：`2001`/`3001`/`3003`。
 
@@ -1038,7 +1160,27 @@ Markdown 中字段表与 OpenAPI 对应；CI 做一致性校验，避免漂移�
 
 **错误**：`2001`/`2002`/`3001`。
 
-### 19.9 学习行为画像与推荐（内部契约，非公网接口）
+### 19.9 学生学习进度（教师端）`GET /api/v1/courses/{courseId}/learning/students`（LEARN-09，M1.8，TEACHER 本人课程/OPERATOR/ADMIN）
+
+**Query**：`status`（`ALL` 默认 / `NOT_STARTED` / `IN_PROGRESS` / `COMPLETED`）、`page`/`pageSize`。
+
+**响应 200**：分页 `{ records: [ { userId, nickname, status, progressPercent, completedChapters, totalChapters, lastStudiedAt, enrolledAt } ], page, pageSize, total, totalPages }`
+
+**规则**：只读；教师仅本人课程（越权 → 2002）；昵称批量补齐（禁止 N+1）；只返回该课程已开通学习的学生。`totalChapters/completedChapters/progressPercent` 按**当前未删除章节**统计（D-L-19，一次聚合查询，禁止 N+1）；已完成档案保持 `COMPLETED`；软删除不触发误完成。`status` 传非法值 → **400/1001**（v1.3.1 修复，不再 500/7001）。
+
+**错误**：`1001`（含非法 status）/`1002`/`2001`/`2002`/`3001`。
+
+**分页性能**：按 `(course_id, last_studied_at DESC, id DESC)` 走 `idx_learning_enrollments_course_studied`（V9 迁移，消除 filesort；EXPLAIN 证据见 `docs/evidence/self-M1.8-fix.md`）。
+
+### 19.10 学习全量文档（已开通）`GET /api/v1/learning/courses/{courseId}/documents`（LEARN-10，M1.8，登录用户本人且已开通）
+
+**响应 200**：`[{ documentId, fileId, title, url, contentType, sizeBytes, sortOrder, freePreview }]`（按 `sortOrder, id` 升序）。
+
+**规则**：需已开通学习（未开通 → 3003）；返回**全部**课程文档（含非试看）；与 §4.6.2 公开列表（游客/未开通仅试看）互补。下架课程已开通仍可读（权益优先）。
+
+**错误**：`2001`/`3001`/`3003`。
+
+### 19.11 学习行为画像与推荐（内部契约，非公网接口）
 
 | 项 | 约定 |
 | --- | --- |
@@ -1047,14 +1189,17 @@ Markdown 中字段表与 OpenAPI 对应；CI 做一致性校验，避免漂移�
 | 读取方 | M3 推荐通过 `LearningProfileApi.profileOf(userId)` 只读；冷启动返回空画像，走 REC-01 规则回退 |
 | 约束 | 学习链路不调用推荐/`ai-service`；画像失败不回滚学习；画像不存手机号/邮箱等敏感字段；LLM 仍只做 Top-5 重排解释（REC-03） |
 
-### 19.10 版本与实现说明
+### 19.12 版本与实现说明
 
-- 本契约相对 v1.1 为**纯增量**：新增路径、错误码 3003、枚举（只加值）、权限矩阵行、限流行、幂等语义；不修改既有字段/枚举/错误码含义。
-- **OpenAPI 合并**：`docs/openapi/learning-v1.2-draft.yaml` 暂不并入 `v1.yaml`（避免 `OpenApiConsistencyTest` 在未编码时红测）；编码任务完成后合并并删除草案，跑一致性测试转绿。
-- 数据模型与 Flyway 迁移见 `docs/spec/M1.7-learning.md` §6（`V7__learning.sql`）。
+- v1.2 相对 v1.1 为**纯增量**：新增路径、错误码 3003、枚举（只加值）、权限矩阵行、限流行、幂等语义；不修改既有字段/枚举/错误码含义。
+- v1.3 为**文档回填 + 增量**：§3.5/§3.7/§4.6/§4.7/§4.8/§19.9/§19.10 与 §17.5 按 M1.6/M1.8 实际交付更新；除 §4.6 替换未实现的占位语义外，不破坏已发布契约。
+- v1.3.1 为 **M1.8 G5 修复轮语义修订**（D-L-18～22）：§4.2 视频直链裁剪、§4.7 章节校验/统计口径、§4.8 销量口径、§17.5 webm 魔数 + 视频流式上传、§19.2 自动开通 REQUIRES_NEW、§19.4/§19.9 章节统计口径；路径/字段/枚举/错误码集合不变，OpenAPI 升至 v1.3.1。
+- **OpenAPI**：学习模块草案已合并入 `docs/openapi/v1.yaml`（v1.3.1）并通过 `OpenApiConsistencyTest`；草案文件已删除。
+- 数据模型与 Flyway 迁移见 `docs/spec/M1.7-learning.md` §6（`V7__learning.sql`）与 `docs/spec/M1.8-teacher-learning.md` §3（`V8__teacher_learning_management.sql`、修复轮 `V9__learning_students_paging_index.sql`）。
 
 ---
 
 ## 20. 一句话冻结原则
 
 **业务闭环可用且不被 AI 拖垮；学习闭环可追溯、进度幂等、完成不可逆且不依赖 AI；AI 答疑有检索、有引用、有阈值、有兜底；每个失败路径都有确定响应、每个内部调用都有签名、每个异步任务都有终态、每个 breaking change 都有版本与公告。**
+

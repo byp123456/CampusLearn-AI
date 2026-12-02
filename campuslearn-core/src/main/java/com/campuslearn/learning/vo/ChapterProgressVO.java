@@ -13,5 +13,8 @@ public record ChapterProgressVO(
         String status,
         int lastPositionSec,
         OffsetDateTime lastStudiedAt,
-        OffsetDateTime completedAt) {
+        OffsetDateTime completedAt,
+        String videoUrl,
+        boolean freePreview) {
 }
+

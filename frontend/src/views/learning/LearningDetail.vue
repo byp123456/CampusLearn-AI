@@ -6,10 +6,12 @@ import { ArrowLeft, Refresh, Search, Upload } from '@element-plus/icons-vue'
 import { ApiError } from '@/api/errors'
 import {
   fetchLearningCourseDetail,
+  fetchLearningCourseDocuments,
   fetchLearningRecords,
   reportChapterProgress
 } from '@/api/learning'
 import type {
+  CourseDocumentVO,
   LearningChapterProgress,
   LearningCourseDetail,
   LearningProgressResult,
@@ -23,6 +25,12 @@ import {
 } from '@/config/learningOptions'
 import { formatDateTime } from '@/utils/datetime'
 import { notifyError, notifySuccess, notifyWarning } from '@/utils/feedback'
+import {
+  canPreviewInBrowser,
+  fileKind,
+  fileKindLabel,
+  formatFileSize
+} from '@/utils/file'
 import { describeLearningError, type LearningErrorInfo } from '@/utils/learningErrors'
 import { maxPageFor, PAGE_SIZE_OPTIONS } from '@/utils/pagination'
 import {
@@ -67,7 +75,7 @@ const reporting = ref(false)
 const reportError = ref<LearningErrorInfo | null>(null)
 const throttle = new ProgressReportThrottle()
 
-const activeTab = ref<'chapters' | 'records'>('chapters')
+const activeTab = ref<'chapters' | 'documents' | 'records'>('chapters')
 
 const recordState = reactive<LearningRecordQueryState>(createDefaultLearningRecordQuery())
 const recordResult = ref<PageResult<LearningRecord> | null>(null)
@@ -75,7 +83,14 @@ const recordsLoading = ref(false)
 const recordsError = ref('')
 const recordsTraceId = ref('')
 
+/** M1.8：已开通学习的完整课程资料（`GET /learning/courses/{id}/documents`，含非试看文档）。 */
+const documents = ref<CourseDocumentVO[]>([])
+const documentsLoading = ref(false)
+const documentsError = ref('')
+const documentsTraceId = ref('')
+
 let recordSeq = 0
+let documentsSeq = 0
 
 const chapters = computed(() =>
   [...(detail.value?.chapters ?? [])].sort((left, right) => left.sortOrder - right.sortOrder)
@@ -88,6 +103,7 @@ const courseStatusMeta = computed(() => learningStatusMeta(detail.value?.status)
 const records = computed(() => recordResult.value?.records ?? [])
 const recordsTotal = computed(() => recordResult.value?.total ?? 0)
 const maxRecordPage = computed(() => maxPageFor(recordState.pageSize))
+const selectedChapterVideoUrl = computed(() => selectedChapter.value?.videoUrl ?? '')
 
 const reportAlertType = computed<'error' | 'warning' | 'info'>(() => {
   if (!reportError.value) {
@@ -251,6 +267,44 @@ async function loadRecords(): Promise<void> {
   }
 }
 
+function documentKindLabel(document: CourseDocumentVO): string {
+  return fileKindLabel(fileKind(document.contentType, document.url))
+}
+
+function documentPreviewable(document: CourseDocumentVO): boolean {
+  return canPreviewInBrowser(fileKind(document.contentType, document.url))
+}
+
+/** M1.8：已开通学习的完整资料列表（含非试看文档；3003 时展示可重试空态）。 */
+async function loadDocuments(): Promise<void> {
+  const id = courseId.value
+  if (!Number.isInteger(id) || id <= 0) {
+    return
+  }
+  const seq = ++documentsSeq
+  documentsLoading.value = true
+  documentsError.value = ''
+  documentsTraceId.value = ''
+  try {
+    const list = await fetchLearningCourseDocuments(id)
+    if (seq !== documentsSeq || courseId.value !== id) {
+      return
+    }
+    documents.value = list
+  } catch (error) {
+    if (seq !== documentsSeq || courseId.value !== id) {
+      return
+    }
+    documents.value = []
+    documentsError.value = describeLearningError(error).message
+    documentsTraceId.value = error instanceof ApiError ? (error.traceId ?? '') : ''
+  } finally {
+    if (seq === documentsSeq) {
+      documentsLoading.value = false
+    }
+  }
+}
+
 function applyRecordFilters(): void {
   recordState.page = 1
   void loadRecords()
@@ -304,6 +358,9 @@ async function load(): Promise<void> {
   recordResult.value = null
   recordsError.value = ''
   recordsTraceId.value = ''
+  documents.value = []
+  documentsError.value = ''
+  documentsTraceId.value = ''
   throttle.reset()
 
   try {
@@ -314,6 +371,7 @@ async function load(): Promise<void> {
     detail.value = data
     selectChapter(pickChapterForLearning(data.chapters ?? [], data.lastChapterId))
     void loadRecords()
+    void loadDocuments()
   } catch (error) {
     if (courseId.value !== id) {
       return
@@ -431,6 +489,16 @@ watch(courseId, () => void load(), { immediate: true })
                     <span class="chapter-main">
                       <span class="chapter-title-line">
                         <span class="chapter-title">{{ chapter.title }}</span>
+                        <el-tag
+                          v-if="chapter.freePreview"
+                          type="warning"
+                          effect="plain"
+                          size="small"
+                          data-test="chapter-free-preview-tag"
+                        >
+                          试看
+                        </el-tag>
+                        <el-tag v-if="chapter.videoUrl" type="info" effect="plain" size="small">视频</el-tag>
                         <el-tag :type="chapterStatusMeta(chapter).tagType" effect="plain" size="small">
                           {{ chapterStatusMeta(chapter).label }}
                         </el-tag>
@@ -449,6 +517,29 @@ watch(courseId, () => void load(), { immediate: true })
                 </li>
               </ul>
               <el-empty v-else description="课程暂无章节" :image-size="72" />
+            </section>
+
+            <section
+              v-if="selectedChapter"
+              class="video-section surface"
+              data-test="chapter-video-panel"
+            >
+              <div class="panel-head">
+                <h2 class="section-heading">课时视频</h2>
+                <p class="muted panel-note">
+                  当前章节：{{ selectedChapter.title }}
+                  <template v-if="selectedChapter.freePreview"> · 免费试看章节</template>
+                </p>
+              </div>
+              <video
+                v-if="selectedChapterVideoUrl"
+                class="course-video"
+                :src="selectedChapterVideoUrl"
+                controls
+                preload="metadata"
+                data-test="learning-video-player"
+              />
+              <el-empty v-else description="该章节暂未上传课时视频" :image-size="60" />
             </section>
 
             <section class="progress-panel surface" data-test="progress-panel">
@@ -545,6 +636,84 @@ watch(courseId, () => void load(), { immediate: true })
                 </el-button>
               </el-alert>
             </section>
+          </div>
+        </el-tab-pane>
+
+        <el-tab-pane label="课程资料" name="documents">
+          <div class="tab-body" data-test="documents-pane">
+            <div class="records-toolbar">
+              <h2 class="section-heading">
+                课程资料
+                <span class="section-count">{{ documents.length }}</span>
+              </h2>
+              <el-button :icon="Refresh" :loading="documentsLoading" @click="loadDocuments">
+                刷新资料
+              </el-button>
+              <span class="muted records-total">
+                已开通学习：可见全部资料（含非试看文档），接口 <code>GET /learning/courses/{{ courseId }}/documents</code>
+              </span>
+            </div>
+
+            <div v-if="documentsLoading" class="record-state">
+              <el-skeleton animated :rows="3" />
+            </div>
+
+            <el-result
+              v-else-if="documentsError"
+              class="state-panel"
+              icon="warning"
+              title="课程资料加载失败"
+              :sub-title="documentsError"
+            >
+              <template #extra>
+                <p v-if="documentsTraceId" class="trace-hint">traceId：<code>{{ documentsTraceId }}</code></p>
+                <el-button type="primary" @click="loadDocuments">重新加载</el-button>
+              </template>
+            </el-result>
+
+            <el-empty
+              v-else-if="documents.length === 0"
+              description="课程暂无资料"
+              :image-size="72"
+              data-test="documents-empty"
+            />
+
+            <ul v-else class="document-list">
+              <li
+                v-for="document in documents"
+                :key="document.documentId"
+                class="document-item"
+                :data-test="`document-item-${document.documentId}`"
+              >
+                <span class="resource-kind">{{ documentKindLabel(document) }}</span>
+                <div class="document-main">
+                  <span class="document-title">
+                    {{ document.title }}
+                    <el-tag
+                      v-if="document.freePreview"
+                      type="warning"
+                      effect="plain"
+                      size="small"
+                    >
+                      试看
+                    </el-tag>
+                  </span>
+                  <span class="muted document-meta">
+                    {{ formatFileSize(document.sizeBytes) }} ·
+                    {{ documentPreviewable(document) ? '浏览器可预览' : '下载后查看' }}
+                  </span>
+                </div>
+                <a
+                  class="resource-open"
+                  :href="document.url"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  :aria-label="`${documentPreviewable(document) ? '预览' : '下载'}课程资料：${document.title}`"
+                >
+                  {{ documentPreviewable(document) ? '打开预览' : '下载资料' }}
+                </a>
+              </li>
+            </ul>
           </div>
         </el-tab-pane>
 
@@ -913,6 +1082,79 @@ watch(courseId, () => void load(), { immediate: true })
 .report-error-hint {
   margin: 4px 0 8px;
   font-size: 12px;
+}
+
+.video-section {
+  padding: 18px 20px;
+}
+
+.course-video {
+  width: 100%;
+  max-height: 440px;
+  margin-top: 10px;
+  border-radius: 10px;
+  background: #0f172a;
+}
+
+.document-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.document-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+  border: 1px solid var(--cl-border);
+  border-radius: 10px;
+  background: #fbfdff;
+}
+
+.resource-kind {
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--cl-primary-soft);
+  color: var(--cl-primary);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.document-main {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.document-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+  color: var(--cl-ink);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.document-meta {
+  font-size: 11px;
+}
+
+.resource-open {
+  flex: 0 0 auto;
+  color: var(--cl-primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.resource-open:hover {
+  text-decoration: underline;
 }
 
 .records-toolbar {

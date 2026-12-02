@@ -63,11 +63,11 @@
 | D-M1-21 | 事务边界：Redis 远程副作用（会话吊销/缓存失效）一律事务提交后执行（AfterCommitRunner）；审计写仍与业务写**同事务**（D-M1-08，两者不矛盾）。G5 复审登记。 | 中（一致性） | 已批准（G5 复审修复项） |
 | D-M1-22 | 账号冻结/注销即吊销全部会话：冻结后旧 token 请求返回 401/2001（会话已失效），重新登录返回 403/2003；AC-M1-04 相应澄清，避免为保留 token 而引入每请求用户状态查询 | 低（契约澄清） | 已批准（G4 F-03 修复登记） |
 
-## 3.2 M1.7 学习模块决策（2026-12-01 用户批准）
+## 3.2 M1.7/M1.8 学习相关决策（2026-12-01/02 用户批准）
 
 > 触发：用户 2026-12-01 需求「新增学习模块：选课/购课后学习、章节进度、学习记录、完成状态；学习进度幂等更新；学习行为写入画像供推荐使用」。
 > 台账规则：唯一索引/幂等设计必须登记审批。**本组不触碰订单域，RED-04 不适用**；学习模块文档见 `docs/spec/M1.7-learning.md`、契约见 `Implements.md` §19。
-> 本轮**先不动代码**：仅文档与契约；审批通过后再按 G2 拆计划。
+> 现状：M1.7 已发布（2026-12-01）；M1.8 教师学习管理代码/E2E 完成、待门禁（D-L-11～D-L-17，2026-12-02）。
 
 | 编号 | 决策 | 风险 | 状态 |
 | --- | --- | --- | --- |
@@ -81,6 +81,43 @@
 | D-L-08 | 学习模块**零新增中间件**：不引入 MQ/ES；画像本地 outbox + 异步聚合，限流复用现有 Redis | 低 | 已批准（2026-12-01 用户） |
 | D-L-09 | 学习数据默认不走缓存；后续如加缓存必须在契约登记失效策略 | 低 | 已批准（2026-12-01 用户） |
 | D-L-10 | P1 接口（继续学习/教师概览）不阻塞 M1.7 出口；未完成显式登记残余 | 低 | 已批准（2026-12-01 用户） |
+| D-L-11 | 支付成功自动开通学习：订单支付成功在事务内发布 `OrderPaidEvent`，learning 模块 `@TransactionalEventListener(AFTER_COMMIT)` 自动创建 PURCHASE 学习档案（幂等、失败不阻塞支付）；订单详情提供「去学习」兜底补偿历史已支付订单 | 中（跨模块事件） | 已批准（2026-12-02 用户反馈修复） |
+| D-L-12 | 教师章节/课时模型：P0 采用**单层**（course_chapters=原子学习单元）；教师本人/运营/管理员可增删改排序；删除为软删除，有学习者需 `force=true`，学习进度保留、完成不回退；不引入二级 lessons（登 M2 演进） | 中（内容模型） | 已批准（2026-12-02 用户选择单层） |
+| D-L-13 | 教师学生学习进度列表：只读分页/状态筛选；learning 模块对 `user/api`（昵称）与 `course/api`（文档内容）新增只读依赖，仍禁止跨模块 Mapper/Entity | 低（模块边界） | 已批准（2026-12-02 用户批准 P0） |
+| D-L-14 | 销量与学习人数：`courses.student_count` 作为学习人数冗余列（V8 按档案数校准）；开通学习成功后 +1（`CourseStatsApi`）；销量统计由订单模块按课程聚合已支付订单 | 低 | 已批准 |
+| D-L-15 | 免费试看：章节/文档 `free_preview`；公开文档列表仅返回试看项，全量文档经 learning 权益接口；视频上传 `COURSE_VIDEO`（mp4/webm ≤100MB，魔数校验，OSS 公网） | 中（内容权限） | 已批准 |
+| D-L-16 | 教师答疑管理（提问/回答/FAQ/转 AI）归 M2 答疑模块，不在学习模块实现；审核状态机（提交审核→通过）同样 M2 演进 | 低 | 已批准（范围边界） |
+| D-L-17 | 购买权限放宽：所有登录角色（STUDENT/TEACHER/OPERATOR/ADMIN）均可下单、取消本人订单、购买后自动开通学习；教师/运营可作为学习者购买其他课程（用户 2026-12-02 明确要求；契约 §15 权限矩阵同步更新） | 低（权限矩阵） | 已批准（用户要求） |
+
+### 3.2.1 M1.8 修复轮决策（2026-12-02，待 G7 追认）
+
+> 触发：G5 审查（`docs/reviews/M1.8-review.md`）BLK-01～05 / MAJ-01～08 修复；代码/测试/证据见 `docs/evidence/self-M1.8-fix.md`。
+> 状态：**待 G7 追认**（本轮为审查阻断修复，不改变 P0 范围；G4 r2 全量复跑 + G5 复审后提交 G7 追认）。
+
+| 编号 | 决策 | 风险 | 状态 |
+| --- | --- | --- | --- |
+| D-L-18 | **视频直链裁剪（安全默认）**：公开 `GET /api/v1/courses/{id}` 对非管理视角（游客/学生/非本人教师）将**非试看章节** `videoUrl` 置为 `null`（`freePreview=true` 保留试看直链）；教师本人/OPERATOR/ADMIN 全量；已开通学生通过 `GET /api/v1/learning/courses/{id}` 获取全量 videoUrl。缓存保存完整快照、读取时按视角裁剪，避免缓存泄露。M4 仍登记签名 URL/防盗链硬化 | 中（内容权限） | 待 G7 追认 |
+| D-L-19 | **章节数/完成统计口径**：课程级 `totalChapters/completedChapters/progressPercent` 统一按**当前未删除章节**计算（读路径 + 上报路径一致）；非终态推导永不产生 COMPLETED（完成只能来自上报的章节完成迁移，软删除不误完成）；章节新增/软删除提交后由 learning 侧按课程批量重算受影响学习档案（保留 COMPLETED 历史状态不降级）。配套 V9 迁移为 `/learning/students` 分页增加 `(course_id, last_studied_at, id)` 索引（消除 filesort） | 中（数据正确性） | 待 G7 追认 |
+| D-L-20 | **支付成功自动开通 = REQUIRES_NEW 独立新事务**：`PaymentEnrollmentService(Impl)` 以 `@Transactional(propagation=REQUIRES_NEW)` 在 AFTER_COMMIT 监听器中完成「档案 insert + student_count +1 + learning_signals outbox」原子写；画像聚合注册在新事务 afterCommit 上触发，失败仍由 replay job 兜底；监听器保留 catch 不阻塞支付。不改 order 幂等/唯一索引逻辑（RED-04 不适用） | 中（事务边界） | 待 G7 追认 |
+| D-L-21 | **视频上传：webm EBML 字节魔数 + 流式上传**：WebM 魔数按字节数组 `1A 45 DF A3` 比较（修复原字符串转义导致的 webm 必败）；视频经 `ObjectStorage.upload(key, InputStream, contentLength, contentType)` 流式上传，仅读取文件头 512 字节做魔数校验，禁止 `getBytes()` 全量缓冲 100MB（图片/文档仍为小文件 byte[] 路径） | 低（资源/安全） | 待 G7 追认 |
+| D-L-22 | **本地课程种子 `student_count=0`**：`CourseDevDataSeeder` 在 V8 校准之后运行，种子不得写静态演示人数（否则干净库「学习人数=档案数」AC-T-07 天然不成立）；课程演示人数从 0 开始，真实人数由开通学习 API 递增 | 低（演示数据口径） | 待 G7 追认 |
+
+## 3.3 M2 AI 答疑决策（2026-12-02 用户批准）
+
+> 前置已实测就绪（2026-12-02）：PostgreSQL 18.7 + pgvector 0.8.7、`campuslearn_ai`/`campuslearn_ai_test` 库与账号、DashScope Key（`text-embedding-v3` 1024 维 + `qwen-plus` 均 HTTP 200）、Spring AI Alibaba M6.1 依赖已缓存并验证类存在；详见 `docs/00-environment.md` §6。
+> **G1 已批准（2026-12-02 用户："批准 M2 + 排期 A"）**：排期 A = 先收尾 M1.8 门禁（G4/G5/G7），再开始 M2 编码；执行计划见 `docs/plan/M2-tdd.md`。
+
+| 编号 | 决策 | 风险 | 状态 |
+| --- | --- | --- | --- |
+| D-M2-01 | **版本锁定**：Spring AI Alibaba **1.0.0-M6.1** + Spring AI **1.0.0-M6** + Spring Boot **3.3.13 不变**；Resilience4j **2.2.0**；PostgreSQL 18.7 + pgvector 0.8.7；embedding `text-embedding-v3`（1024 维）；chat 默认 `qwen-plus`（`qwen-max` 配置切换，禁止硬编码） | 中（版本锁定） | 已批准（2026-12-02 用户） |
+| D-M2-02 | **工程形态**：`ai-service` 独立 Maven 工程（自带 wrapper），端口 **8081**；不并入根聚合（D-M0-01）；业务单体 8080 不变 | 低 | 已批准（2026-12-02 用户） |
+| D-M2-03 | **数据归属与契约**：RAG/FAQ/质量数据存 ai-service PG（`campuslearn_ai`）；业务主数据仍在业务 MySQL；内部签名接口扩展为契约 **v1.4**（Implements §11.4–11.9） | 中（边界/契约） | 已批准（2026-12-02 用户） |
+| D-M2-04 | **解析/切分**：PDF/Markdown/TXT 为 P0，DOCX/PPTX 走 Tika；chunk **800/overlap 100** 可配；入库异步任务有终态与版本化（contentHash 变化 → 新版本，旧版 SUPERSEDED） | 低 | 已批准（2026-12-02 用户） |
+| D-M2-05 | **检索/兜底阈值**：topK=5、similarity 阈值 **0.5**（可配）；FAQ（课程级→全局）→"未找到可靠内容"两级兜底；低置信 Redis 缓存 TTL **10min**；生成 temperature 0.2 | 低 | 已批准（2026-12-02 用户） |
+| D-M2-06 | **韧性参数**：业务→AI connect 2s / read 5s，熔断 failureRate 50% / open 30s；AI→DashScope connect 2s / read 10s，熔断 failureRate 50% / open 30s；降级 `FAQ`/`AI_BUSY`/`HOT_COURSE` | 中（稳定性） | 已批准（2026-12-02 用户） |
+| D-M2-07 | **语料策略**：`docs/kb/` 6–12 篇 demo Markdown（Agent 起草 + **人类抽检**）+ local profile 种子入库；正式链路仍走 OSS 上传 + `/admin/rag/ingest` | 低 | 已批准（2026-12-02 用户） |
+| D-M2-08 | **P1 边界**：AI-07 SSE 流式、Ollama 兜底、会话历史、质量台可视化、RAG-03 重排、教师答疑工作台均为 P1，不阻塞 M2 出口 | 低 | 已批准（2026-12-02 用户） |
+| **D-M2-09 ★** | **RED-01 处置**：`spring-ai-alibaba-core` 传递依赖 `nacos-client-mse-extension` / `spring-alibaba-nacos-config`；T2.1 优先 **exclude** 并验证启动/聊天/embedding 正常；若不可行，仅登记为"库级传递、不启用注册/配置中心"，由人类确认，**不得引入 Nacos 治理** | 中（红线） | 已批准（2026-12-02 用户） |
 
 ## 4. 前端决策（已批准）
 
@@ -89,7 +126,7 @@
 | D-FE-01 | **修订 PRD §15 第 2 项**：本期交付 Web 前端（学生端 6 页 + 管理端 4 页），不再是"仅后端 API"；新增里程碑 M1.5 | 中（范围扩大） | 已批准（2026-11-30 用户批准） |
 | D-FE-02 | 技术栈：Vue 3 + TypeScript + Vite + Element Plus + Pinia + Vue Router + Axios；测试 Vitest（Playwright 可选）；版本在 F1 锁定并登记 | 低 | 已批准（2026-11-30 用户批准） |
 | D-FE-03 | 鉴权 token 存 `localStorage`（opaque token；登记 XSS 风险，安全加固阶段可改 httpOnly cookie + 后端 cookie 校验） | 中（安全） | 已批准（2026-11-30 用户批准） |
-| D-FE-04 | 模拟支付入口：后端 `local` profile 提供 `POST /api/v1/orders/{orderId}/mock-pay`，复用回调服务，生产 profile 不注册；前端仅 local 构建显示按钮 | 中（订单域，需确认不改幂等/唯一索引） | 已批准（2026-11-30 用户批准） |
+| D-FE-04 | 模拟支付入口：后端 `local` profile 提供 `POST /api/v1/orders/{orderId}/mock-pay`，复用回调服务，生产 profile（`prod`）不注册；后端**默认 profile=local**（本地 Run/java -jar 免配置可用），生产必须显式 `--spring.profiles.active=prod`；前端 dev 构建（`.env.development`）显示按钮，生产构建不包含入口 | 中（订单域，不改幂等/唯一索引） | 已批准（2026-11-30；2026-12-02 默认 profile 补充） |
 | D-FE-05 | CORS：后端白名单来自 `CORS_ALLOWED_ORIGINS`（默认 `http://localhost:5173,http://127.0.0.1:5173`），生产按部署域名配置 | 低 | 已批准（2026-11-30 用户批准） |
 | D-FE-06 | 部署形态：前后端分离独立部署（前端 5173/静态服务，后端 8080），不做单 jar 内嵌前端 | 低 | 已批准（2026-11-30 用户批准） |
 ## 5. 已拒绝 / 已废弃
@@ -102,6 +139,10 @@
 
 - 人类审批方式：在对话中回复编号与结论（如"D-M1-03 同意"），由 Lead 回填本表。
 - 涉及 RED-01～07 的决策，未获批准前编码 Agent 不得实施。
+
+
+
+
 
 
 

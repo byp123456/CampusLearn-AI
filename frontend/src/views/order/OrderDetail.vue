@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft, CreditCard, RefreshLeft } from '@element-plus/icons-vue'
 
 import { ApiError, toUserMessage } from '@/api/errors'
+import { enrollCourse } from '@/api/learning'
 import { cancelOrder, fetchOrderDetail } from '@/api/order'
 import type { OrderDetail } from '@/api/types'
 import { orderStatusMeta, paymentStatusLabel } from '@/config/orderOptions'
@@ -153,7 +154,11 @@ async function handleMockPay(): Promise<void> {
     detail.value = await localMockPay(detail.value.orderId)
     notifySuccess('模拟支付成功，订单状态已更新')
   } catch (error) {
-    notifyError(error)
+    if (error instanceof ApiError && error.code === 3001) {
+      notifyError(new Error('模拟支付未启用：请以 local profile 启动后端（默认已启用，重启后端即可）'))
+    } else {
+      notifyError(error)
+    }
   } finally {
     busy.value = false
   }
@@ -166,6 +171,25 @@ function goOrders(): void {
 function goCourse(): void {
   if (detail.value) {
     void router.push({ name: 'course-detail', params: { id: detail.value.courseId } })
+  }
+}
+
+/**
+ * 支付成功后「去学习」：调用 enroll（幂等）后跳转学习详情。
+ * 支付成功时后端已通过订单事件自动开通，本入口同时兜底补偿历史已支付订单。
+ */
+async function goLearn(): Promise<void> {
+  if (!detail.value) {
+    return
+  }
+  busy.value = true
+  try {
+    await enrollCourse(detail.value.courseId)
+    await router.push({ name: 'learning-detail', params: { courseId: detail.value.courseId } })
+  } catch (error) {
+    notifyError(error)
+  } finally {
+    busy.value = false
   }
 }
 
@@ -268,6 +292,14 @@ watch(orderId, () => void load(), { immediate: true })
           <el-empty v-else description="暂无支付记录" :image-size="64" />
 
           <div class="action-row">
+            <el-button
+              v-if="detail.status === 'PAID'"
+              type="success"
+              :loading="busy"
+              @click="goLearn"
+            >
+              去学习
+            </el-button>
             <el-button
               v-if="showMockPay"
               type="success"
@@ -430,3 +462,5 @@ watch(orderId, () => void load(), { immediate: true })
   }
 }
 </style>
+
+

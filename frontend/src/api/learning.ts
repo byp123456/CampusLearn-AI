@@ -1,6 +1,7 @@
 import { apiRequest, compactParams } from './http'
 import type {
   ContinueLearningItem,
+  CourseDocumentVO,
   CourseLearningOverview,
   LearningCourseDetail,
   LearningCourseListParams,
@@ -10,7 +11,9 @@ import type {
   LearningProgressResult,
   LearningRecord,
   LearningRecordListParams,
-  PageResult
+  PageResult,
+  StudentProgress,
+  StudentProgressListParams
 } from './types'
 
 /**
@@ -100,6 +103,40 @@ export function fetchContinueLearning(): Promise<ContinueLearningItem | null> {
 export function fetchCourseLearningOverview(courseId: number): Promise<CourseLearningOverview> {
   return apiRequest<CourseLearningOverview>({
     url: `/courses/${courseId}/learning/overview`,
+    method: 'GET'
+  })
+}
+
+/**
+ * M1.8 学生学习进度列表（`GET /courses/{courseId}/learning/students`）。
+ *
+ * 权限：TEACHER 本人课程 / OPERATOR / ADMIN（越权 2002）。只读聚合视图，
+ * 用于教师端查看课程学习者的进度/完成章节/最近学习时间；`status=ALL` 等同于不传。
+ */
+export function fetchCourseStudentProgress(
+  courseId: number,
+  params: StudentProgressListParams
+): Promise<PageResult<StudentProgress>> {
+  return apiRequest<PageResult<StudentProgress>>({
+    url: `/courses/${courseId}/learning/students`,
+    method: 'GET',
+    params: compactParams({
+      status: params.status === 'ALL' ? undefined : params.status,
+      page: params.page,
+      pageSize: params.pageSize
+    })
+  })
+}
+
+/**
+ * M1.8 已开通课程的完整文档列表（`GET /learning/courses/{courseId}/documents`）。
+ *
+ * 学习模块权益校验：仅已开通学习（免费课已 enroll / 已支付）可查看**全部**文档
+ * （含非试看）；未开通 → 403/3003。公开 `GET /courses/{id}/documents` 只返回试看文档。
+ */
+export function fetchLearningCourseDocuments(courseId: number): Promise<CourseDocumentVO[]> {
+  return apiRequest<CourseDocumentVO[]>({
+    url: `/learning/courses/${courseId}/documents`,
     method: 'GET'
   })
 }

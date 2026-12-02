@@ -29,6 +29,8 @@ public class CourseDocument {
 
     private Integer sortOrder;
 
+    private Boolean freePreview;
+
     private Long uploaderId;
 
     @TableField(fill = FieldFill.INSERT)
@@ -37,3 +39,4 @@ public class CourseDocument {
     @TableField(fill = FieldFill.INSERT_UPDATE)
     private LocalDateTime updatedAt;
 }
+

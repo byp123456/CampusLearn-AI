@@ -44,7 +44,7 @@ src/main/java/com/campuslearn/
 ├── user/ # 用户模块  
 ├── course/ # 课程模块  
 ├── order/ # 订单模块  
-├── learning/ # 学习模块：选课/章节进度/学习记录/完成状态 + 学习行为画像  
+├── learning/ # 学习模块：选课/章节进度/学习记录/完成状态 + 学习行为画像 + 教师学习管理（章节/试看/视频/学生进度）  
 ├── common/ # 统一返回、异常、工具  
 └── config/ # 全局配置
 
@@ -66,7 +66,7 @@ text
 
 - **命名（自 `learning` 模块起）**：新增模块 Service 统一「接口 + 实现」分离——接口 `<模块名>Service`，实现 **`<模块名>ServiceImpl`（模块名 + Impl）**，如 `LearningService` / `LearningServiceImpl`；Controller 为 `<模块名>Controller`；跨模块 API 放 `<module>/api/`。存量模块不强制重命名，但**新增类必须遵守**。
 
-- **学习模块边界（M1.7）**：`learning` 只经 `course/api`（`CourseQueryApi`）与 `order/api`（`OrderAccessApi`）获取课程/章节与支付状态；**禁止跨模块 JOIN**。学习链路**不调用 `ai-service`/推荐**：学习行为在同一事务内写 `learning_signals`（outbox），事务提交后异步聚合画像；推荐（M3）只读画像（`LearningProfileApi`）。
+- **学习模块边界（M1.7/M1.8）**：`learning` 只经 `course/api`（`CourseQueryApi`/`CourseContentApi`/`CourseStatsApi`）与 `order/api`（`OrderAccessApi`）获取课程/章节/文档与支付状态；**禁止跨模块 JOIN**。学习链路**不调用 `ai-service`/推荐**：学习行为在同一事务内写 `learning_signals`（outbox），事务提交后异步聚合画像；推荐（M3）只读画像（`LearningProfileApi`）。教师侧学习管理约定：章节/课时为单层模型（D-L-12），软删除保留学习进度、完成状态不回退；公开文档仅免费试看、全量文档必须经 learning 权益校验（D-L-15）。
   
   ### 3.2 `ai-service`（独立部署，无状态）
 

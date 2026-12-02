@@ -7,7 +7,9 @@ import {
   enrollCourse,
   fetchContinueLearning,
   fetchCourseLearningOverview,
+  fetchCourseStudentProgress,
   fetchLearningCourseDetail,
+  fetchLearningCourseDocuments,
   fetchLearningCourses,
   fetchLearningRecords,
   reportChapterProgress
@@ -233,5 +235,83 @@ describe('学习 API（Implements.md §19）', () => {
     expect(error.code).toBe(6001)
     expect(error.retryAfter).toBe(42)
     expect(error.message).toContain('42 秒后重试')
+  })
+})
+
+describe('M1.8 教师端学生学习进度 / 已开通文档', () => {
+  it('学生学习进度：GET /courses/{id}/learning/students，page/pageSize；ALL 不传 status', async () => {
+    respond(
+      ok({
+        records: [
+          {
+            userId: 10001,
+            nickname: '小明',
+            status: 'IN_PROGRESS',
+            progressPercent: 40,
+            completedChapters: 1,
+            totalChapters: 5,
+            lastStudiedAt: '2026-12-01T10:05:00+08:00',
+            enrolledAt: '2026-11-30T09:00:00+08:00'
+          }
+        ],
+        page: 1,
+        pageSize: 10,
+        total: 1,
+        totalPages: 1
+      })
+    )
+
+    const page = await fetchCourseStudentProgress(20001, { page: 1, pageSize: 10, status: 'ALL' })
+    expect(lastConfig?.url).toBe('/courses/20001/learning/students')
+    expect(lastConfig?.method).toBe('get')
+    expect(lastConfig?.params).toEqual({ page: 1, pageSize: 10 })
+    expect(page.records[0].nickname).toBe('小明')
+    expect(page.records[0].completedChapters).toBe(1)
+
+    await fetchCourseStudentProgress(20001, { page: 2, pageSize: 20, status: 'COMPLETED' })
+    expect(lastConfig?.params).toEqual({ page: 2, pageSize: 20, status: 'COMPLETED' })
+  })
+
+  it('已开通课程文档：GET /learning/courses/{id}/documents 返回全部（含非试看）', async () => {
+    respond(
+      ok([
+        {
+          documentId: 70001,
+          fileId: 90002,
+          title: '课程大纲（试看）',
+          url: 'https://oss.example.com/syllabus.pdf',
+          contentType: 'application/pdf',
+          sizeBytes: 2048,
+          sortOrder: 0,
+          freePreview: true
+        },
+        {
+          documentId: 70002,
+          fileId: 90003,
+          title: '第 1 章讲义',
+          url: 'https://oss.example.com/chapter1.pdf',
+          contentType: 'application/pdf',
+          sizeBytes: 4096,
+          sortOrder: 1,
+          freePreview: false
+        }
+      ])
+    )
+
+    const documents = await fetchLearningCourseDocuments(20001)
+
+    expect(lastConfig?.url).toBe('/learning/courses/20001/documents')
+    expect(lastConfig?.method).toBe('get')
+    expect(documents).toHaveLength(2)
+    expect(documents[1].freePreview).toBe(false)
+  })
+
+  it('3003 未开通文档 → ApiError(403/3003)', async () => {
+    fail(403, { code: 3003, message: '请先购买/开通该课程', data: null, traceId: 'trace-3003' })
+
+    const error = (await fetchLearningCourseDocuments(20001).catch((caught) => caught)) as ApiError
+
+    expect(error.code).toBe(3003)
+    expect(error.isLearningNotEntitled).toBe(true)
   })
 })
