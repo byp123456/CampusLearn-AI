@@ -1,11 +1,13 @@
 openapi: 3.1.0
 info:
   title: CampusLearn AI 业务 API
-  version: 1.3.1
+  version: 1.4.0
   description: |
     模块化单体对外契约（/api/v1）。统一响应包裹：{code, message, data, traceId, errors?}。
     错误码见 Implements.md §14；分页 pageSize ≤ 100 且 page*pageSize ≤ 10000。
-    版本：v1.3.1 = v1.3.0 + M1.8 G5 修复轮语义修订（公开详情裁剪非试看章节 videoUrl、videoUrl ≤1024 且 http(s)、章节排序去重/≤200、章节统计口径、销量口径、webm 魔数/视频流式上传）；仅语义与校验修订，路径/字段/枚举集合不变；字段级语义以 Implements.md v1.3.1 为准。
+    版本：v1.3.1 = v1.3.0 + M1.8 G5 修复轮语义修订（公开详情裁剪非试看章节 videoUrl、videoUrl ≤1024 且 http(s)、章节排序去重/≤200、章节统计口径、销量口径、webm 魔数/视频流式上传）；仅语义与校验修订，路径/字段/枚举集合不变；字段级语义以 Implements.md v1.4 为准。
+    版本：v1.4.0 = v1.3.1 + M2 T2.9 新增公网 POST /api/v1/ai/chat（非流式答疑；请求/响应字段以 Implements.md §6.1 为准；内部接口不进入 OpenAPI）。
+    版本：v1.4.0（续） = 补 M2 T2.11 公网 RAG 管理 paths（§8.1–§8.5：admin rag ingest/status/documents/delete/search）与 M2 T2.12 公网 FAQ paths（§9.3/§9.4：admin ai faq CRUD/list）；字段语义以 Implements.md v1.4 为准，内部接口 /internal/v1/** 不进入 OpenAPI。
 servers:
   - url: http://localhost:8080
 tags:
@@ -15,6 +17,7 @@ tags:
   - name: course
   - name: order
   - name: learning
+  - name: ai
   - name: admin
 components:
   schemas:
@@ -628,3 +631,356 @@ paths:
             application/json:
               schema: {$ref: "#/components/schemas/CourseSalesStats"}
         "403": {description: 无权限（2002）}
+
+  /api/v1/ai/chat:
+    post:
+      tags: [ai]
+      summary: AI 课程答疑（非流式；检索增强 + 引用 + 低置信/熔断兜底）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [question]
+              properties:
+                question: {type: string, minLength: 1, maxLength: 1000}
+                courseId: {type: integer, format: int64, nullable: true}
+                sessionId: {type: string, maxLength: 64, nullable: true}
+                stream: {type: boolean, default: false}
+      responses:
+        "200":
+          description: OK（正常回答或兜底；fallbackType ∈ NONE/FAQ/OLLAMA/HOT_COURSE/AI_BUSY）
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  answer: {type: string}
+                  citations:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        documentId: {type: integer, format: int64}
+                        chunkId: {type: integer, format: int64}
+                        courseId: {type: integer, format: int64}
+                        title: {type: string}
+                        similarity: {type: number}
+                        snippet: {type: string}
+                  confidence: {type: number}
+                  fallback: {type: boolean}
+                  fallbackType: {type: string, enum: [NONE, FAQ, OLLAMA, HOT_COURSE, AI_BUSY]}
+                  faqs:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        faqId: {type: integer, format: int64}
+                        question: {type: string}
+                        answer: {type: string}
+                  circuitState: {type: string, nullable: true, enum: [CLOSED, OPEN, HALF_OPEN]}
+                  model: {type: string, nullable: true}
+                  latencyMs: {type: integer, format: int64}
+                  sessionId: {type: string, nullable: true}
+                  hotCourses:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        courseId: {type: integer, format: int64}
+                        title: {type: string}
+        "400": {description: 参数非法（1001）}
+        "401": {description: 未登录（2001）}
+        "403": {description: 未开通课程/无学习权限（3003）}
+        "429": {description: 限流（6001）}
+        "500": {description: AI 完全不可用且兜底失败（7002，极少）}
+
+  # ===========================================================================
+  # M2 T2.11 RAG 管理（§8.1–§8.5）：业务鉴权/归属/校验后转发 ai-service 内部签名接口
+  # 内部接口 /internal/v1/** 不进入 OpenAPI（§16），字段以 Implements.md §11 为事实源
+  # ===========================================================================
+  /api/v1/admin/rag/ingest:
+    post:
+      tags: [admin]
+      summary: 文档入库（TEACHER 本人课程/OPERATOR/ADMIN；异步 202 + ingestTaskId；重入幂等由 documentId+contentHash 保证）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [courseId, documentName, fileUrl, fileType, contentHash]
+              properties:
+                courseId: {type: integer, format: int64, minimum: 1}
+                documentName: {type: string, minLength: 1, maxLength: 255}
+                fileUrl: {type: string, maxLength: 1024, pattern: "^https?://"}
+                fileType: {type: string, enum: [PDF, MARKDOWN, DOCX, PPTX, TXT]}
+                contentHash: {type: string, pattern: "^[0-9a-f]{64}$"}
+                chunkStrategy:
+                  type: object
+                  properties:
+                    size: {type: integer, minimum: 100, maximum: 2000}
+                    overlap: {type: integer, minimum: 0, maximum: 500}
+      responses:
+        "202":
+          description: 已受理（异步入库）
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  documentId: {type: integer, format: int64}
+                  ingestTaskId: {type: string}
+                  status: {type: string, enum: [PROCESSING, SUCCESS, FAILED]}
+        "400": {description: 参数非法（1001）}
+        "401": {description: 未登录（2001）}
+        "403": {description: 无权限/教师越权（2002）}
+        "404": {description: 课程或文件不存在（3001）}
+        "503": {description: ai-service 不可用（7002/7003）}
+  /api/v1/admin/rag/ingest/{taskId}:
+    get:
+      tags: [admin]
+      summary: 入库任务状态（失败码脱敏；教师仅本人课程）
+      parameters:
+        - {in: path, name: taskId, required: true, schema: {type: string, maxLength: 40}}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  taskId: {type: string}
+                  documentId: {type: integer, format: int64}
+                  courseId: {type: [integer, "null"], format: int64}
+                  status: {type: string, enum: [PROCESSING, SUCCESS, FAILED]}
+                  failCode: {type: [string, "null"], enum: [PARSE_FAILED, EMBEDDING_FAILED, TIMEOUT, STORAGE_FAILED, null]}
+                  retryable: {type: boolean}
+                  chunkCount: {type: integer}
+                  version: {type: integer}
+                  updatedAt: {type: string, format: date-time}
+        "400": {description: taskId 非法（1001）}
+        "401": {description: 未登录（2001）}
+        "403": {description: 无权限/教师越权（2002）}
+        "404": {description: 任务不存在（3001）}
+  /api/v1/admin/rag/documents:
+    get:
+      tags: [admin]
+      summary: 业务课程文档分页列表（教师仅本人课程；可按 courseId/status 过滤；不含软删文档）
+      parameters:
+        - {in: query, name: courseId, schema: {type: integer, format: int64, minimum: 1}}
+        - {in: query, name: status, schema: {type: string, enum: [NOT_INGESTED, PENDING, PROCESSING, SUCCESS, FAILED, DELETED]}}
+        - {in: query, name: page, schema: {type: integer, default: 1}}
+        - {in: query, name: pageSize, schema: {type: integer, default: 10}}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  records:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        documentId: {type: integer, format: int64}
+                        courseId: {type: integer, format: int64}
+                        title: {type: string}
+                        fileType: {type: [string, "null"]}
+                        freePreview: {type: boolean}
+                        status: {type: string}
+                        ingestTaskId: {type: [string, "null"]}
+                        contentHash: {type: [string, "null"]}
+                        url: {type: [string, "null"]}
+                        createdAt: {type: [string, "null"], format: date-time}
+                        updatedAt: {type: [string, "null"], format: date-time}
+                  page: {type: integer, format: int64}
+                  pageSize: {type: integer, format: int64}
+                  total: {type: integer, format: int64}
+                  totalPages: {type: integer, format: int64}
+        "400": {description: 参数非法（1001/1002）}
+        "401": {description: 未登录（2001）}
+        "403": {description: 无权限/教师越权（2002）}
+  /api/v1/admin/rag/documents/{documentId}:
+    delete:
+      tags: [admin]
+      summary: 删除文档（业务软删 + 提交后同步内部软删/删向量；幂等；检索 T+1min SLO）
+      parameters:
+        - {in: path, name: documentId, required: true, schema: {type: integer, format: int64, minimum: 1}}
+      responses:
+        "200":
+          description: OK（幂等：重复删除同样返回 deleted=true）
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  documentId: {type: integer, format: int64}
+                  deleted: {type: boolean}
+        "400": {description: documentId 非法（1001）}
+        "401": {description: 未登录（2001）}
+        "403": {description: 无权限/教师越权（2002）}
+        "404": {description: 文档不存在（3001）}
+  /api/v1/admin/rag/search:
+    post:
+      tags: [admin]
+      summary: 检索调试（仅 OPERATOR/ADMIN；返回 Top-K chunk + 相似度 + courseId/onShelfOnly 回显）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [courseId, query]
+              properties:
+                courseId: {type: integer, format: int64, minimum: 1}
+                query: {type: string, minLength: 1, maxLength: 500}
+                topK: {type: integer, minimum: 1, maximum: 20, default: 5}
+                efSearch: {type: integer, minimum: 1, maximum: 1000}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  courseId: {type: integer, format: int64}
+                  onShelfOnly: {type: boolean}
+                  chunks:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        chunkId: {type: integer, format: int64}
+                        documentId: {type: integer, format: int64}
+                        courseId: {type: integer, format: int64}
+                        title: {type: string}
+                        chunkNo: {type: integer}
+                        content: {type: string}
+                        similarity: {type: number}
+        "400": {description: 参数非法（1001）}
+        "401": {description: 未登录（2001）}
+        "403": {description: 仅 OPERATOR/ADMIN（2002）}
+        "503": {description: 检索依赖超时（7003）}
+
+  # ===========================================================================
+  # M2 T2.12 FAQ 最小版（§9.3/§9.4，仅 OPERATOR/ADMIN）：转发 ai-service 内部 FAQ 接口
+  # ===========================================================================
+  /api/v1/admin/ai/faq:
+    get:
+      tags: [admin]
+      summary: FAQ 分页查询（可按 courseId 过滤；运营模式含禁用项，不回退全局）
+      parameters:
+        - {in: query, name: courseId, schema: {type: integer, format: int64, minimum: 1}}
+        - {in: query, name: page, schema: {type: integer, default: 1}}
+        - {in: query, name: pageSize, schema: {type: integer, default: 10}}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  records:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        faqId: {type: integer, format: int64}
+                        question: {type: string}
+                        answer: {type: string}
+                        courseId: {type: [integer, "null"], format: int64}
+                        enabled: {type: boolean}
+                        createdAt: {type: string, format: date-time}
+                        updatedAt: {type: string, format: date-time}
+                  page: {type: integer, format: int64}
+                  pageSize: {type: integer, format: int64}
+                  total: {type: integer, format: int64}
+                  totalPages: {type: integer, format: int64}
+        "400": {description: 参数非法（1001/1002）}
+        "401": {description: 未登录（2001）}
+        "403": {description: 仅 OPERATOR/ADMIN（2002）}
+    post:
+      tags: [admin]
+      summary: 新增 FAQ（201 + data.faqId；变更即时生效，低置信兜底读取同一数据源）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [question, answer]
+              properties:
+                question: {type: string, minLength: 1, maxLength: 500}
+                answer: {type: string, minLength: 1, maxLength: 2000}
+                courseId: {type: [integer, "null"], format: int64, minimum: 1}
+                enabled: {type: boolean, default: true}
+      responses:
+        "201":
+          description: 已创建
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  faqId: {type: integer, format: int64}
+        "400": {description: 参数非法（1001）}
+        "401": {description: 未登录（2001）}
+        "403": {description: 仅 OPERATOR/ADMIN（2002）}
+        "404": {description: courseId 对应课程不存在（3001）}
+  /api/v1/admin/ai/faq/{faqId}:
+    put:
+      tags: [admin]
+      summary: 更新 FAQ（全量覆盖；不存在 → 3001）
+      parameters:
+        - {in: path, name: faqId, required: true, schema: {type: integer, format: int64, minimum: 1}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [question, answer]
+              properties:
+                question: {type: string, minLength: 1, maxLength: 500}
+                answer: {type: string, minLength: 1, maxLength: 2000}
+                courseId: {type: [integer, "null"], format: int64, minimum: 1}
+                enabled: {type: boolean, default: true}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  faqId: {type: integer, format: int64}
+                  updatedAt: {type: string, format: date-time}
+        "400": {description: 参数非法（1001）}
+        "401": {description: 未登录（2001）}
+        "403": {description: 仅 OPERATOR/ADMIN（2002）}
+        "404": {description: FAQ 不存在（3001）}
+    delete:
+      tags: [admin]
+      summary: 删除 FAQ（物理删除；不存在 → 3001）
+      parameters:
+        - {in: path, name: faqId, required: true, schema: {type: integer, format: int64, minimum: 1}}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  faqId: {type: integer, format: int64}
+                  deleted: {type: boolean}
+        "401": {description: 未登录（2001）}
+        "403": {description: 仅 OPERATOR/ADMIN（2002）}
+        "404": {description: FAQ 不存在（3001）}

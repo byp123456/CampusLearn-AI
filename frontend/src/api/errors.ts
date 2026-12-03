@@ -31,6 +31,14 @@ export const ErrorCodes = {
 /** 非契约码：网络不可达（无 HTTP 响应）。前端本地合成，仅用于体验层提示。 */
 export const NETWORK_ERROR_CODE = -1
 
+/**
+ * Axios 请求超时的统一友好文案（无 HTTP 响应，前端本地合成，沿用
+ * {@link NETWORK_ERROR_CODE}，由 `ApiError.isTimeout` 细分语义）。
+ *
+ * 不展示 `timeout of 30000ms exceeded`/`ECONNABORTED` 等技术细节。
+ */
+export const TIMEOUT_ERROR_MESSAGE = '请求超时，请稍后重试'
+
 export const DEFAULT_ERROR_MESSAGE = '请求失败，请稍后重试'
 
 /** 错误码 → 默认用户可读文案。与后端 `ErrorCode#getDefaultMessage()` 语义一致。 */
@@ -97,6 +105,8 @@ export interface ApiErrorOptions {
   errors?: FieldErrorItem[]
   /** 429 响应头 `Retry-After`（秒） */
   retryAfter?: number
+  /** 是否 Axios 请求超时（无 HTTP 响应）；仅用于体验层细分文案，不改变错误码 */
+  timeout?: boolean
   cause?: unknown
 }
 
@@ -111,6 +121,8 @@ export class ApiError extends Error {
   readonly traceId?: string
   readonly errors?: FieldErrorItem[]
   readonly retryAfter?: number
+  /** 是否 Axios 请求超时（无 HTTP 响应；code 仍为 {@link NETWORK_ERROR_CODE}） */
+  readonly timeout: boolean
 
   constructor(options: ApiErrorOptions) {
     super(options.message)
@@ -120,6 +132,7 @@ export class ApiError extends Error {
     this.traceId = options.traceId
     this.errors = options.errors
     this.retryAfter = options.retryAfter
+    this.timeout = options.timeout === true
     if (options.cause !== undefined) {
       ;(this as { cause?: unknown }).cause = options.cause
     }
@@ -140,6 +153,11 @@ export class ApiError extends Error {
 
   get isNetworkError(): boolean {
     return this.code === NETWORK_ERROR_CODE
+  }
+
+  /** 是否请求超时（Axios timeout，无 HTTP 响应）：用于给「请求超时」而非「网络异常」文案。 */
+  get isTimeout(): boolean {
+    return this.timeout
   }
 
   /** 未购买/未开通学习（3003，§19.2）。 */

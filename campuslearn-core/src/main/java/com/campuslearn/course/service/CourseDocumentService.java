@@ -9,12 +9,14 @@ import com.campuslearn.common.file.mapper.FileRecordMapper;
 import com.campuslearn.common.file.service.FileService;
 import com.campuslearn.common.security.CurrentUser;
 import com.campuslearn.common.security.UserPrincipal;
+import com.campuslearn.course.api.CourseDocumentDeletedEvent;
 import com.campuslearn.course.dto.AddCourseDocumentRequest;
 import com.campuslearn.course.entity.Course;
 import com.campuslearn.course.entity.CourseDocument;
 import com.campuslearn.course.mapper.CourseDocumentMapper;
 import com.campuslearn.course.vo.CourseDocumentVO;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,13 +36,16 @@ public class CourseDocumentService {
     private final CourseQueryService courseQueryService;
     private final FileService fileService;
     private final FileRecordMapper fileRecordMapper;
+    private final ApplicationEventPublisher eventPublisher;
 
     public CourseDocumentService(CourseDocumentMapper documentMapper, CourseQueryService courseQueryService,
-                                 FileService fileService, FileRecordMapper fileRecordMapper) {
+                                 FileService fileService, FileRecordMapper fileRecordMapper,
+                                 ApplicationEventPublisher eventPublisher) {
         this.documentMapper = documentMapper;
         this.courseQueryService = courseQueryService;
         this.fileService = fileService;
         this.fileRecordMapper = fileRecordMapper;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional
@@ -81,6 +86,8 @@ public class CourseDocumentService {
         boolean manager = canManageDocuments(courseId);
         LambdaQueryWrapper<CourseDocument> wrapper = new LambdaQueryWrapper<CourseDocument>()
                 .eq(CourseDocument::getCourseId, courseId)
+                // M2 T2.11：软删的 RAG 管理文档不得再出现在公开预览列表
+                .eq(CourseDocument::getDeleted, false)
                 .orderByAsc(CourseDocument::getSortOrder)
                 .orderByAsc(CourseDocument::getId)
                 .last("LIMIT 100");
@@ -115,6 +122,9 @@ public class CourseDocumentService {
             throw new BizException(ErrorCode.FORBIDDEN, "只能删除本人课程的文档");
         }
         documentMapper.deleteById(documentId);
+        // M2 T2.11：删除事务提交后同步 ai-service 软删 RAG 文档 + 删向量（§11.7.1，T+1min SLO）。
+        // 事件在事务内发布、ai 侧 AFTER_COMMIT 消费；失败只 warn，不阻塞主业务。
+        eventPublisher.publishEvent(new CourseDocumentDeletedEvent(courseId, documentId));
     }
 
     private boolean canManageDocuments(long courseId) {

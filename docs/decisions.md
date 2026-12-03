@@ -118,6 +118,8 @@
 | D-M2-07 | **语料策略**：`docs/kb/` 6–12 篇 demo Markdown（Agent 起草 + **人类抽检**）+ local profile 种子入库；正式链路仍走 OSS 上传 + `/admin/rag/ingest` | 低 | 已批准（2026-12-02 用户） |
 | D-M2-08 | **P1 边界**：AI-07 SSE 流式、Ollama 兜底、会话历史、质量台可视化、RAG-03 重排、教师答疑工作台均为 P1，不阻塞 M2 出口 | 低 | 已批准（2026-12-02 用户） |
 | **D-M2-09 ★** | **RED-01 处置**：`spring-ai-alibaba-core` 传递依赖 `nacos-client-mse-extension` / `spring-alibaba-nacos-config`；T2.1 优先 **exclude** 并验证启动/聊天/embedding 正常；若不可行，仅登记为"库级传递、不启用注册/配置中心"，由人类确认，**不得引入 Nacos 治理** | 中（红线） | 已批准（2026-12-02 用户） |
+| D-M2-10 | **RAG 管理数据落位（T2.11 实现）**：业务 RAG 管理复用既有 `course_documents`（V10 只加列：`file_type/content_hash/ingest_task_id/rag_status/deleted/deleted_at` + 索引），软删保留审计；M1.6 预览文档删除保持物理删除；内部 ingest 的 `documentId` 即 `course_documents.id` | 中（数据模型） | 已实现（2026-12-03，待 G5/G7 审查追认） |
+| D-M2-11 | **T2.14 实测调优**：DashScope options 改用原生 `DashScopeChatOptions`（修复 maxTokens 不兼容）；`spring.ai.dashscope.read-timeout` 20s、ai-service 熔断慢调用 15s；业务→AI read timeout 默认 25s、业务熔断慢调用 15s；新增咨询/服务意图检测兜底（不检索不调模型，FAQ/未找到）；阈值 0.5/咨询兜底不改 RAG 主链路 | 中（配置/体验） | 已实现（2026-12-03，待 G5/G7 审查追认） |
 
 ## 4. 前端决策（已批准）
 

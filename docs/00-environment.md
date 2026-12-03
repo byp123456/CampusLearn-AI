@@ -6,7 +6,7 @@
 - 审计时间：2026-11-30（初版）；2026-12-02（M1.8 后更新）
 - 审计人：Agent（Lead）
 - 工作区：`C:\Users\byp\Desktop\CampusLearn AI`
-- 当前代码事实：`master` 分支，HEAD 见 `git log -1`；工作区应保持干净；M1/M1.5/M1.6/M1.7 已发布，M1.8 代码/前端/E2E 完成待门禁。
+- 当前代码事实：`master` 分支，HEAD 见 `git log -1`；工作区应保持干净；M1/M1.5/M1.6/M1.7 已发布；**M1.8 修复轮 G4 r2 PASS / G5 r2 APPROVE，待 G7 发布审批**；M2 G1 已批准（排期 A）。
 
 ## 1. 工具链实况
 
@@ -79,6 +79,7 @@ cd frontend && npm ci && npm run build   # 前端
 
 - 安装：`D:\PostgreSQL18`（PostgreSQL **18.7**，`bin\psql.exe`/`pg_ctl.exe`/`pg_config.exe` 可用，**未加入 PATH**）。
 - 服务：`postgresql-x64-18`（Running, Automatic），端口 5432 已监听；`pg_hba.conf` 对 `127.0.0.1/32` 为 `scram-sha-256`。
+- **2026-12-03 会话环境（重启后）**：服务 `postgresql-x64-18` 处于 Stopped，且当前非提权 shell 无法 `Start-Service`（`Cannot open service`）；已用 `D:\PostgreSQL18\bin\pg_ctl.exe -D D:\PostgreSQL18\data -l %TEMP%\pg-start.log start` 以当前用户启动，5432/两库/pgvector 实测可用。**下次重启后需用户以管理员启动服务（或重复 pg_ctl 命令）**；Redis 同样需手动 `D:\JAVA\Redis-x64-3.2.100\redis-server.exe ...` 启动（本次已启动，见 §2.1）。
 - **pgvector 0.8.7 已安装并验证**：`campuslearn_ai` / `campuslearn_ai_test` 两库 `CREATE EXTENSION vector` 成功；`SELECT '[1,2,3]'::vector` 通过；`pg_available_extensions` 返回 `vector | 0.8.7`。
 - **应用库/账号已创建**：`campuslearn_ai`、`campuslearn_ai_test`（owner `campuslearn_ai`，UTF8）；`.env.local` 已写入 `PG_URL/PG_TEST_URL/PG_USER/PG_PASSWORD`（值不入文档/入仓，RED-06）；RED-02 满足（独立 PG 库，不与业务 MySQL 混用）。
 - 重建/换机时的安装来源（备份信息）：社区预编译 Windows 包 pgvector v0.8.7 / pg18（`andreiramani/pgvector_pgsql_windows` release，zip sha256 `7c4ae0e2b2cb1e547779209a34a7d3f05b82fd7912818bf3d7042266eda87e7d`）；或 EDB StackBuilder（`D:\PostgreSQL18\bin\stackbuilder.exe`）。本机无 VS C++/nmake，不推荐源码编译。
@@ -121,21 +122,21 @@ cd frontend && npm ci && npm run build   # 前端
 | B-02 | Redis 7.x 无可用实例 | 交付基线复核 | **已缓解**：D-04 批准用本机 3.2.100 开发；M4 前必须 7.x 复跑 |
 | B-03 | pgvector / PG 应用库/账号/凭据 | M2 AI 检索 | ✅ **已解决（2026-12-02）**：pgvector 0.8.7 已装并验证；`campuslearn_ai`/`campuslearn_ai_test` 与账号已建；`PG_*` 已写入 `.env.local`（RED-02/RED-06） |
 | B-04 | 本地 MySQL 凭据/测试库 | M1 集成测试 | **已解决**（2026-11-30） |
-| B-06 | 需求/契约文档已入库 | — | **已完成**（2026-12-02 完成 v1.3 回填；见 §5） |
-| B-08 | M1.8 门禁未闭环 | M1.8 发布 | 待 G4 独立验证 + G5 审查 + G7 审批；交付包未生成 |
-| B-09 | M2 `ai-service` 工程未创建 | M2 | Spec/计划/决策已起草（待 G1 审批）；依赖版本已验证并预取；G1 通过后即建工程 |
+| B-06 | 需求/契约文档已入库 | — | **已完成**（2026-12-02：契约 v1.3.1 + M1.8 修复轮回填；见 §5） |
+| B-08 | M1.8 门禁 | M1.8 发布 | **待 G7 发布审批**：G4 r2 PASS WITH RISKS、G5 r2 APPROVE WITH FINDINGS（无 blocking/major）；`docs/evidence/M1.8-gate.md` 列 A-1～A-10 待人类接受；交付包待 G7 后生成 |
+| B-09 | M2 `ai-service` 工程与实现 | M2 | ✅ **编码完成（2026-12-03，T2.0–T2.14）**：ai-service **247 tests**、业务 **449 tests**、前端 **399 tests** 全绿；真实评测 P 引用 100%/N 兜底 100%/E2E 5/5；开发库已 seed 6 文档/63 chunk；待 G4/G5/G6/G7；语料/FAQ 仍需人工抽检确认 |
 | B-10 | 前端 E2E 为手工证据（Playwright 未落地） | 质量门禁 | M4 硬化阶段评估自动化 |
 | B-11 | Maven 依赖下载/工作区外写入 | M2 实施/验证 | ✅ **已缓解（2026-12-02）**：用户开放 `danger-full-access`，首批 M2 依赖已预取（见 §6.1） |
-| B-12 | **知识库语料为空**（`course_documents` 0 条，种子课程只有章节标题） | M2 RAG/评测 | 按 D-M2-07：`docs/kb/` 6–12 篇 demo Markdown（Agent 起草 + 人类抽检）+ local 种子入库；否则 RAG/评测无法演示 |
+| B-12 | **知识库语料为空**（`course_documents` 0 条，种子课程只有章节标题） | M2 RAG/评测 | 🚧 **草案已交付（2026-12-03）**：`docs/kb/` 6 篇语料（751 行）+ FAQ 候选（32 条，9 条待确认）+ 66 条问题草案；**待人类抽检 + T2.10 local seed 脚本入库**；正式链路仍走 OSS 上传 + admin ingest |
 
 ## 5. 契约与文档现状（2026-12-02 回填）
 
-- `Implements.md`：**v1.3**（§19 学习模块 + §4.7/§4.8 教师学习管理回填；§3.5/§3.7/§4.6/§17.5 按 M1.6 实际交付）。
-- `docs/openapi/v1.yaml`：**v1.3.1**，37 路径/43 操作（含 learning tag；v1.3.1 为 M1.8 修复轮语义修订，路径集合不变）；`OpenApiConsistencyTest` 双向校验。
+- `Implements.md`：**v1.3.1**（§19 学习模块 + §4.6–§4.8 教师学习管理 + M1.8 G5 修复轮语义修订；§3.5/§3.7/§17.5 按实际交付）。
+- `docs/openapi/v1.yaml`：**v1.4.0**，**45 路径/53 操作**（新增 AI 答疑 + admin RAG/FAQ 路径，含 `ai` tag；内部 `/internal/v1/**` 不进入 OpenAPI）；`OpenApiConsistencyTest` 双向校验。
 - `CampusLearn_AI_PRD.md`：**v1.1**（§4.3 模块总览、§6.9/§6.10 增量需求、§8/§9/§13 已回填）。
 - `docs/spec/FE-mvp.md`：**v0.2**（增量页面 F14–F17/AC-FE-13–16）。
 - `docs/01-process.md`：阶段状态已按实际发布/待门禁更新；契约回填纳入 G8/门禁清单。
-- 尚存缺口：M1.8 审查记录（`docs/reviews/M1.8-review.md`）与交付包待门禁通过后补；M2 Spec/计划/决策已起草（`docs/spec/M2-ai-chat.md`、`docs/plan/M2-tdd.md`、`docs/spec/M2-eval-set.md`，待 G1）；M3 Spec 未起草。
+- 尚存缺口：M1.8 G7 审批与交付包（待人类）；M2 已 G1 批准、编码待 M1.8 G7 后开始；M3 Spec 未起草。
 
 ## 6. M2 前置完成状态（2026-12-02）
 
@@ -158,8 +159,8 @@ cd frontend && npm ci && npm run build   # 前端
 
 ### 6.2 ⏳ 剩余待办（按顺序）
 
-1. **G1 审批**：✅ **已批准（2026-12-02 用户："批准 M2 + 排期 A"）**——`docs/spec/M2-ai-chat.md` v0.2 + `docs/plan/M2-tdd.md` v0.2 + 决策 D-M2-01~09 均通过。**下一步（排期 A）**：先收尾 M1.8 门禁（G4/G5/G7），通过后开始 M2 编码（T2.0 起）。
-2. **M1.8 门禁收尾**：G4 独立验证 + G5 审查 + G7 审批 + 交付包（建议 M2 编码并行、发布前完成）。
+1. **G1 审批**：✅ **已批准（2026-12-02 用户："批准 M2 + 排期 A"）**——`docs/spec/M2-ai-chat.md` v0.2 + `docs/plan/M2-tdd.md` v0.2 + 决策 D-M2-01~09 均通过。**排期 A**：先收尾 M1.8 门禁（G4 r2/G5 r2 已完成），待 **G7** 后立即开始 M2 编码（T2.0 起）。
+2. **M1.8 G7 审批**：G4 r2 PASS WITH RISKS、G5 r2 APPROVE WITH FINDINGS；`docs/evidence/M1.8-gate.md` 的 A-1～A-10 待人类接受；G7 后生成 M1.8 交付包。
 3. **语料抽检**：`docs/kb/` 6–12 篇 demo Markdown（T2.10 产出后人类抽检）。
 4. **FAQ 运营口径**：N-04/06/07/10/15/19/21/24/25 等涉及承诺的答案需人工确认（T2.12 前）。
 5. **评测集抽样**：P 集 74 条生成后人工抽检 30 条；评测报告 G7 前确认。

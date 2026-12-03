@@ -8,6 +8,7 @@ import com.campuslearn.common.enums.Role;
 import com.campuslearn.common.error.ErrorCode;
 import com.campuslearn.common.exception.BizException;
 import com.campuslearn.common.security.UserPrincipal;
+import com.campuslearn.course.api.CourseStatusChangedEvent;
 import com.campuslearn.course.cache.CourseCache;
 import com.campuslearn.course.dto.CourseCreateRequest;
 import com.campuslearn.course.dto.CourseStatusRequest;
@@ -23,6 +24,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 
@@ -47,12 +49,15 @@ class CourseCommandServiceTest {
     private CourseCache courseCache;
     @Mock
     private AuditService auditService;
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
 
     private CourseCommandService courseCommandService;
 
     @BeforeEach
     void setUp() {
-        courseCommandService = new CourseCommandService(courseMapper, courseQueryService, courseCache, auditService);
+        courseCommandService = new CourseCommandService(courseMapper, courseQueryService, courseCache, auditService,
+                eventPublisher);
         authenticate(10L, Role.TEACHER);
     }
 
@@ -166,6 +171,25 @@ class CourseCommandServiceTest {
         ArgumentCaptor<Course> captor = ArgumentCaptor.forClass(Course.class);
         verify(courseMapper).updateById(captor.capture());
         assertThat(captor.getValue().getStatus()).isEqualTo(CourseStatus.ON_SHELF);
+        ArgumentCaptor<CourseStatusChangedEvent> eventCaptor =
+                ArgumentCaptor.forClass(CourseStatusChangedEvent.class);
+        verify(eventPublisher).publishEvent(eventCaptor.capture());
+        assertThat(eventCaptor.getValue().courseId()).isEqualTo(1L);
+        assertThat(eventCaptor.getValue().onShelf()).isTrue();
+    }
+
+    @Test
+    void offShelfShouldPublishOnShelfFalseEventForRagSync() {
+        when(courseQueryService.requireCourse(1L)).thenReturn(course(CourseStatus.ON_SHELF, 10L));
+        when(courseMapper.updateById(any(Course.class))).thenReturn(1);
+        when(courseQueryService.detailFresh(1L)).thenReturn(detail());
+
+        courseCommandService.changeStatus(1L, new CourseStatusRequest("OFF_SHELF", "违规", true));
+
+        ArgumentCaptor<CourseStatusChangedEvent> eventCaptor =
+                ArgumentCaptor.forClass(CourseStatusChangedEvent.class);
+        verify(eventPublisher).publishEvent(eventCaptor.capture());
+        assertThat(eventCaptor.getValue().onShelf()).isFalse();
     }
 
     private void authenticate(long userId, Role role) {

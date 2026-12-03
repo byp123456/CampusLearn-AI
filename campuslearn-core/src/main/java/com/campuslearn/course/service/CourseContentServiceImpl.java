@@ -37,6 +37,8 @@ public class CourseContentServiceImpl implements CourseContentApi {
         List<CourseDocument> documents = courseDocumentMapper.selectList(
                 new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<CourseDocument>()
                         .eq(CourseDocument::getCourseId, courseId)
+                        // M2 T2.11：软删的 RAG 管理文档对学习模块不可见
+                        .eq(CourseDocument::getDeleted, false)
                         .orderByAsc(CourseDocument::getSortOrder)
                         .orderByAsc(CourseDocument::getId)
                         .last("LIMIT " + DOCUMENT_LIMIT));

@@ -10,6 +10,7 @@ import {
   ApiError,
   ErrorCodes,
   NETWORK_ERROR_CODE,
+  TIMEOUT_ERROR_MESSAGE,
   messageForCode,
   resolveErrorMessage
 } from './errors'
@@ -18,7 +19,12 @@ import type { ApiResponse } from './types'
 
 /** API 基地址：开发期 `/api/v1` 由 Vite 代理到 8080（§1.1、FE-mvp §5.10）。 */
 export const API_BASE_URL: string = import.meta.env.VITE_API_BASE_URL || '/api/v1'
-/** 统一超时；AI 流式接口在 M2 单独配置。 */
+/**
+ * 统一超时（全局默认 15s，仅普通 JSON 请求）。
+ *
+ * 长耗时接口由调用方在单请求上覆写：文件上传 60s（`file.ts`）、
+ * AI 答疑 30s（`ai.ts` 的 `AI_CHAT_TIMEOUT_MS`，G5 MAJ-05）。
+ */
 export const REQUEST_TIMEOUT_MS = 15_000
 
 /** HTTP 状态 → 契约错误码兜底（响应体缺失或非契约格式时使用）。 */
@@ -91,10 +97,34 @@ export function parseRetryAfter(raw: string | undefined): number | undefined {
   return undefined
 }
 
+/**
+ * 是否 Axios 请求超时：无 HTTP 响应，且错误码为适配器超时码。
+ *
+ * - 浏览器 xhr 适配器：`ECONNABORTED`（`timeoutErrorMessage` 默认 `timeout of <ms>ms exceeded`）；
+ * - Node http 适配器/开启 `clarifyTimeoutError`：`ETIMEDOUT`。
+ *
+ * 仅用于体验层文案细分（{@link TIMEOUT_ERROR_MESSAGE}），**不改变**错误码语义。
+ */
+export function isAxiosTimeout(error: AxiosError<unknown>): boolean {
+  if (error.response) {
+    return false
+  }
+  return error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT'
+}
+
 /** AxiosError → 统一 {@link ApiError}。 */
 export function toApiError(error: AxiosError<unknown>): ApiError {
   const response = error.response
   if (!response) {
+    if (isAxiosTimeout(error)) {
+      // G5 MAJ-05：超时给「请求超时，请稍后重试」，不把 timeout/ECONNABORTED 技术细节暴露给用户。
+      return new ApiError({
+        code: NETWORK_ERROR_CODE,
+        message: TIMEOUT_ERROR_MESSAGE,
+        timeout: true,
+        cause: error
+      })
+    }
     return new ApiError({
       code: NETWORK_ERROR_CODE,
       message: messageForCode(NETWORK_ERROR_CODE),

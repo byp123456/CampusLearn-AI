@@ -20,7 +20,7 @@ declare module 'vue-router' {
 /** 学生端下单/订单页允许的角色（契约 §15：STUDENT 为主，ADMIN 可管理查看）。 */
 /** 下单/订单：所有登录角色均可（教师/运营也可作为学习者购买，D-L-17）。 */
 const ORDER_ROLES: Role[] = ['STUDENT', 'TEACHER', 'OPERATOR', 'ADMIN']
-/** AI 答疑入口（M2 接入真实能力，当前为占位页）。 */
+/** AI 答疑入口（M2 T2.13：`/ai` 已接入真实答疑页）。 */
 const AI_ROLES: Role[] = ['STUDENT', 'TEACHER', 'OPERATOR', 'ADMIN']
 /** 学习模块（M1.7）：登录用户本人均可学习（含教师/运营/管理员本人）。 */
 const LEARNING_ROLES: Role[] = ['STUDENT', 'TEACHER', 'OPERATOR', 'ADMIN']
@@ -30,7 +30,7 @@ const LEARNING_ROLES: Role[] = ['STUDENT', 'TEACHER', 'OPERATOR', 'ADMIN']
  *
  * - 管理端路由均为 `requiresAuth + roles`，前端守卫只做体验层，权限以服务端 401/403 为准；
  * - `/admin` 重定向到课程管理（F8 已替换占位页）；
- * - `/ai` 保持 M2 占位（不调用未实现接口）。
+ * - `/ai` 已在 M2（T2.13）替换为真实答疑页（`AiChatView`，非流式 `POST /ai/chat`）。
  */
 export const routes: RouteRecordRaw[] = [
   {
@@ -89,7 +89,7 @@ export const routes: RouteRecordRaw[] = [
       {
         path: 'ai',
         name: 'ai',
-        component: () => import('@/views/common/ComingSoonView.vue'),
+        component: () => import('@/views/ai/AiChatView.vue'),
         meta: { title: 'AI 答疑', requiresAuth: true, roles: AI_ROLES }
       },
       {

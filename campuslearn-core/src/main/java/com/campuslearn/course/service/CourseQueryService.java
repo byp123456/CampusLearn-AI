@@ -37,6 +37,9 @@ import java.util.Optional;
 @Service
 public class CourseQueryService implements com.campuslearn.course.api.CourseQueryApi {
 
+    /** 热门课程硬上限（AI 降级兜底展示 ≤5，防御性放大到 20 仍防全表返回）。 */
+    static final int MAX_HOT_COURSES = 20;
+
     private final CourseMapper courseMapper;
     private final CourseChapterMapper chapterMapper;
     private final UserQueryService userQueryService;
@@ -227,6 +230,26 @@ public class CourseQueryService implements com.campuslearn.course.api.CourseQuer
                     chapter.getVideoUrl(), Boolean.TRUE.equals(chapter.getFreePreview())));
         }
         return result;
+    }
+
+    /**
+     * 热门上架课程（M2 T2.9 AI 降级兜底）：按学习人数降序取前 N 条。
+     *
+     * <p>只返回 {@code ON_SHELF}；{@code LIMIT} 强制收敛（≤{@value #MAX_HOT_COURSES}），
+     * 走 {@code idx_courses_status_hot(status, student_count)} 覆盖过滤与排序。
+     */
+    @Override
+    public List<com.campuslearn.course.api.CourseBrief> hotCourses(int limit) {
+        int safeLimit = Math.max(1, Math.min(limit, MAX_HOT_COURSES));
+        List<Course> courses = courseMapper.selectList(new LambdaQueryWrapper<Course>()
+                .eq(Course::getStatus, CourseStatus.ON_SHELF)
+                .orderByDesc(Course::getStudentCount)
+                .orderByDesc(Course::getId)
+                .last("LIMIT " + safeLimit));
+        return courses.stream()
+                .map(course -> new com.campuslearn.course.api.CourseBrief(
+                        course.getId(), course.getTitle(), course.getCoverUrl()))
+                .toList();
     }
 
     /**

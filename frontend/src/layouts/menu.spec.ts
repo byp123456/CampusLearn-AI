@@ -7,7 +7,7 @@ describe('主布局侧边菜单按角色显示（F6–F9 / M1.7）', () => {
     expect(menuItemsForRole('GUEST').map((item) => item.key)).toEqual(['courses'])
   })
 
-  it('学生看到课程/我的学习/订单/AI 占位', () => {
+  it('学生看到课程/我的学习/订单/AI 答疑', () => {
     expect(menuItemsForRole('STUDENT').map((item) => item.key)).toEqual([
       'courses',
       'learning',

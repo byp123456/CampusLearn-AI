@@ -85,16 +85,17 @@ P 集增加：`expected.citations: [{document_title, chunk_keywords[]}]`、`expe
 
 ### 3.1 demo 语料（`docs/kb/`，6–12 篇 Markdown）
 
-| 文件示例 | 对应课程（course_id） | 内容 | 预计 chunk |
+| 文件（实际交付名） | 对应课程（course_id） | 内容 | 预计 chunk |
 | --- | --- | --- | --- |
-| `docs/kb/java-spring.md` | 1（Java 后端实战） | Spring Boot 核心机制、IoC/AOP、自动配置、Web/DB 集成、微服务入门 | 20–30 |
-| `docs/kb/dsa.md` | 2（数据结构与算法） | 复杂度、数组/链表/树/图、排序、动态规划、校招题型 | 20–30 |
-| `docs/kb/mysql-perf.md` | 3（MySQL 性能优化） | 索引结构/B+树、执行计划、慢 SQL、事务与锁 | 15–25 |
-| `docs/kb/redis-cache.md` | 4（Redis 缓存架构） | 数据结构、缓存穿透/击穿/雪崩、持久化、集群 | 15–25 |
-| `docs/kb/rag-vector.md` | 5（RAG 与向量检索） | RAG 架构、切分/embedding、pgvector、引用与低置信兜底 | 15–25 |
-| `docs/kb/vue-ts.md` | 6（Vue 3 + TS） | 组合式 API、响应式、组件、路由、TS 类型 | 15–25 |
+| `docs/kb/course-1-java-spring.md` | 1（Java 后端实战） | Spring Boot 核心机制、IoC/AOP、自动配置、Web/DB 集成、微服务入门 | 约 10 |
+| `docs/kb/course-2-dsa.md` | 2（数据结构与算法） | 复杂度、数组/链表/树/图、排序、动态规划、校招题型 | 约 8 |
+| `docs/kb/course-3-mysql-perf.md` | 3（MySQL 性能优化） | 索引结构/B+树、执行计划、慢 SQL、事务与锁 | 约 9 |
+| `docs/kb/course-4-redis-cache.md` | 4（Redis 缓存架构） | 数据结构、缓存穿透/击穿/雪崩、持久化、集群 | 约 8 |
+| `docs/kb/course-5-rag-vector.md` | 5（RAG 与向量检索） | RAG 架构、切分/embedding、pgvector、引用与低置信兜底 | 约 10 |
+| `docs/kb/course-6-vue-ts.md` | 6（Vue 3 + TS） | 组合式 API、响应式、组件、路由、TS 类型 | 约 9 |
 
-> 语料由 Agent 起草，**人类抽检 1 次**（可只抽 6 篇的每篇前 10 行 + 关键结论），确认无错误知识/夸大承诺后入库；语料内容不得包含虚构的官方承诺。
+> **T2.10 语料草案已交付（2026-12-03）**：`docs/kb/` 6 篇 Markdown（751 行，按 800/100 实际约 54 chunk）+ `README.md`（mapping/入库/抽检清单）+ `faq-candidates.md`（32 条，9 条待人工确认）+ `eval-questions-draft.md`（66 条，补 8 条即 74）。**待人类抽检**后入库；实际 chunk 数以入库任务 `chunkCount` 为准，若要求 15–25 chunk/篇可在 6–12 篇范围内拆篇。
+> 语料由 Agent 起草，**人类抽检 1 次**（每篇前 10 行 + 关键结论 + FAQ 运营口径），确认无错误知识/夸大承诺后入库；语料内容不得包含虚构的官方承诺。
 
 ### 3.2 问题生成规则（74 条）
 
@@ -111,6 +112,13 @@ P 集增加：`expected.citations: [{document_title, chunk_keywords[]}]`、`expe
 3. 输出 JSON + Markdown 报告：逐条结果、命中/兜底、latency、配置版本；
 4. 报告归档 `docs/evidence/M2-eval-report.md`，G5 审查、G7 发布前必须存在；
 5. 任何 prompt/阈值/模型/语料变更 → 重跑并记录差异（PRD §10.4）。
+
+### 3.4 T2.14 实测结果（2026-12-03）
+
+- 评测集：`docs/eval/M2-eval-set.json` 100 条（N 26 + P 74）；执行脚本 `scripts/eval-m2.ps1`（Round 3，真实 DashScope `qwen-plus` + `text-embedding-v3`）。
+- 指标：**P 引用命中 100%（74/74）**、P 无引用 **0%**、N 兜底 **100%（26/26）**、P50/P95 **≈7.3s/≈12.0s**；报告 `docs/evidence/M2-eval-report.md`。
+- 修复记录：DashScope `DashScopeChatOptions` maxTokens 兼容 → 超时/熔断调优 → 咨询意图兜底（详见 `docs/evidence/self-M2-T2.14-fix.md`）。
+- 局限：P95 未达原型 <3s（模型侧延迟）；FAQ 库仍为空（N 集走 NONE 兜底）；咨询规则为关键词，新表述需回归。
 
 ## 4. 人工事项
 

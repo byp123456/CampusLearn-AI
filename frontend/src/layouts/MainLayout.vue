@@ -80,6 +80,14 @@ function handleCommand(command: string | number | object): void {
           我的学习
         </router-link>
         <router-link
+          v-if="auth.isAuthenticated"
+          class="header-link"
+          :class="{ 'is-active': route.path.startsWith('/ai') }"
+          to="/ai"
+        >
+          AI 答疑
+        </router-link>
+        <router-link
           v-if="auth.hasAnyRole(['STUDENT', 'ADMIN'])"
           class="header-link"
           :class="{ 'is-active': route.path.startsWith('/orders') }"
@@ -147,7 +155,9 @@ function handleCommand(command: string | number | object): void {
         <div class="aside-note">
           <p class="aside-note-title">当前阶段</p>
           <p>M1.7 前端：我的学习 · 章节进度（幂等上报）· 学习记录 · 教师学习概览。</p>
-          <p class="aside-note-muted">进度以服务端合并为准（只前进不后退）；AI 答疑（M2）仍为占位页。</p>
+          <p class="aside-note-muted">
+            进度以服务端合并为准（只前进不后退）；M2 AI 答疑已接入：检索增强回答 + 引用来源 + 置信度/兜底提示。
+          </p>
         </div>
       </aside>
 
@@ -161,7 +171,7 @@ function handleCommand(command: string | number | object): void {
     </div>
 
     <footer class="app-footer">
-      <span>CampusLearn AI · 前端 M1.5/M1.6/M1.7（课程/订单/资料/学习）</span>
+      <span>CampusLearn AI · 前端 M1.5–M1.7 + M2 AI 答疑</span>
       <span class="footer-dot" aria-hidden="true">·</span>
       <span>前端路由仅做体验层权限，最终以服务端 401/403 为准</span>
     </footer>

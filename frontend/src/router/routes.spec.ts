@@ -57,11 +57,17 @@ describe('路由角色声明（F6–F9 / AC-FE-09）', () => {
     expect(admin?.redirect).toBe('/admin/courses')
   })
 
-  it('/ai 保持 M2 占位（可访问，不调用未实现接口）', () => {
+  it('/ai 已接入真实答疑页（M2 T2.13）：需要登录、角色齐全、组件懒加载', async () => {
     const ai = routeByName('ai')
+    expect(ai?.path).toBe('ai')
     expect(ai?.meta?.requiresAuth).toBe(true)
     expect(ai?.meta?.roles).toEqual(['STUDENT', 'TEACHER', 'OPERATOR', 'ADMIN'])
-    expect(ai?.component).toBeTruthy()
+    expect(ai?.meta?.title).toBe('AI 答疑')
+    expect(typeof ai?.component).toBe('function')
+
+    const loader = ai?.component as () => Promise<{ default: { __name?: string; name?: string } }>
+    const componentModule = await loader()
+    expect(componentModule.default.__name ?? componentModule.default.name).toBe('AiChatView')
   })
 
   it('公开课程路由不要求登录（游客可浏览）', () => {

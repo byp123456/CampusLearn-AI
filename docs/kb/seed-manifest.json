@@ -1,0 +1,50 @@
+[
+  {
+    "courseId": 1,
+    "documentId": 90001,
+    "fileId": 80001,
+    "file": "course-1-java-spring.md",
+    "title": "Java 后端实战：Spring Boot 3 与微服务 · 知识库讲义",
+    "fileType": "MARKDOWN"
+  },
+  {
+    "courseId": 2,
+    "documentId": 90002,
+    "fileId": 80002,
+    "file": "course-2-dsa.md",
+    "title": "数据结构与算法（校招强化） · 知识库讲义",
+    "fileType": "MARKDOWN"
+  },
+  {
+    "courseId": 3,
+    "documentId": 90003,
+    "fileId": 80003,
+    "file": "course-3-mysql-perf.md",
+    "title": "MySQL 性能优化与索引设计 · 知识库讲义",
+    "fileType": "MARKDOWN"
+  },
+  {
+    "courseId": 4,
+    "documentId": 90004,
+    "fileId": 80004,
+    "file": "course-4-redis-cache.md",
+    "title": "Redis 缓存架构与实战 · 知识库讲义",
+    "fileType": "MARKDOWN"
+  },
+  {
+    "courseId": 5,
+    "documentId": 90005,
+    "fileId": 80005,
+    "file": "course-5-rag-vector.md",
+    "title": "AI 应用开发：RAG 与向量检索 · 知识库讲义",
+    "fileType": "MARKDOWN"
+  },
+  {
+    "courseId": 6,
+    "documentId": 90006,
+    "fileId": 80006,
+    "file": "course-6-vue-ts.md",
+    "title": "Web 前端入门：Vue 3 + TypeScript · 知识库讲义",
+    "fileType": "MARKDOWN"
+  }
+]

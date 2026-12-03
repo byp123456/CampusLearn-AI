@@ -15,6 +15,12 @@
     <name>campuslearn-core</name>
     <description>业务单体：用户 / 课程 / 订单</description>
 
+    <properties>
+        <!-- M2 T2.9：AI 答疑链路熔断（业务侧手动 CircuitBreaker）。版本锁定对齐 ai-service 与 TECH_STACK（Resilience4j 2.x），
+             仅新增依赖、不改父 POM/JDK/既有组件主版本（AGENTS §2）。 -->
+        <resilience4j.version>2.2.0</resilience4j.version>
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -69,6 +75,13 @@
             <groupId>org.mapstruct</groupId>
             <artifactId>mapstruct</artifactId>
             <version>${mapstruct.version}</version>
+        </dependency>
+        <!-- M2 T2.9：业务侧 AI 答疑熔断（手动 CircuitBreaker，不用 AOP/注解，避免代理侵入；
+             connect/read 超时仍由 InternalAiClient 的持有超时保证）。 -->
+        <dependency>
+            <groupId>io.github.resilience4j</groupId>
+            <artifactId>resilience4j-circuitbreaker</artifactId>
+            <version>${resilience4j.version}</version>
         </dependency>
 
         <dependency>

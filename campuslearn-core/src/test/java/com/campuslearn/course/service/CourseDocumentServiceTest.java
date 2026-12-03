@@ -9,6 +9,7 @@ import com.campuslearn.common.file.entity.FileRecord;
 import com.campuslearn.common.file.mapper.FileRecordMapper;
 import com.campuslearn.common.file.service.FileService;
 import com.campuslearn.common.security.UserPrincipal;
+import com.campuslearn.course.api.CourseDocumentDeletedEvent;
 import com.campuslearn.course.dto.AddCourseDocumentRequest;
 import com.campuslearn.course.entity.Course;
 import com.campuslearn.course.entity.CourseDocument;
@@ -24,6 +25,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 
@@ -34,6 +36,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -48,6 +51,8 @@ class CourseDocumentServiceTest {
     private FileService fileService;
     @Mock
     private FileRecordMapper fileRecordMapper;
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
 
     private CourseDocumentService service;
 
@@ -58,7 +63,8 @@ class CourseDocumentServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new CourseDocumentService(documentMapper, courseQueryService, fileService, fileRecordMapper);
+        service = new CourseDocumentService(documentMapper, courseQueryService, fileService, fileRecordMapper,
+                eventPublisher);
     }
 
     @AfterEach
@@ -147,6 +153,35 @@ class CourseDocumentServiceTest {
                 ArgumentCaptor.forClass(LambdaQueryWrapper.class);
         verify(documentMapper).selectList(captor.capture());
         assertThat(captor.getValue().getSqlSegment()).contains("free_preview");
+    }
+
+    @Test
+    void deleteShouldPublishRagSyncEventAfterDelete() {
+        authenticate(10L, Role.TEACHER);
+        CourseDocument document = document(7L, 5L, false);
+        when(documentMapper.selectById(7L)).thenReturn(document);
+        when(courseQueryService.requireCourse(1L)).thenReturn(course(1L, 10L));
+
+        service.delete(1L, 7L);
+
+        verify(documentMapper).deleteById(7L);
+        ArgumentCaptor<CourseDocumentDeletedEvent> captor =
+                ArgumentCaptor.forClass(CourseDocumentDeletedEvent.class);
+        verify(eventPublisher).publishEvent(captor.capture());
+        assertThat(captor.getValue().courseId()).isEqualTo(1L);
+        assertThat(captor.getValue().documentId()).isEqualTo(7L);
+    }
+
+    @Test
+    void deleteByOtherTeacherShouldNotPublishEvent() {
+        authenticate(10L, Role.TEACHER);
+        when(documentMapper.selectById(7L)).thenReturn(document(7L, 5L, false));
+        when(courseQueryService.requireCourse(1L)).thenReturn(course(1L, 99L));
+
+        assertThatThrownBy(() -> service.delete(1L, 7L))
+                .isInstanceOf(BizException.class)
+                .satisfies(ex -> assertThat(((BizException) ex).getErrorCode()).isEqualTo(ErrorCode.FORBIDDEN));
+        verify(eventPublisher, never()).publishEvent(any());
     }
 
     private FileRecord file(long id, long uploaderId) {

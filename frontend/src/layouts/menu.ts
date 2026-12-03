@@ -31,8 +31,7 @@ export const MENU_ITEMS: readonly MenuItem[] = [
     key: 'ai',
     label: 'AI 答疑',
     to: '/ai',
-    roles: ['STUDENT', 'TEACHER', 'OPERATOR', 'ADMIN'],
-    stage: 'M2'
+    roles: ['STUDENT', 'TEACHER', 'OPERATOR', 'ADMIN']
   },
   { key: 'admin-courses', label: '课程管理', to: '/admin/courses', roles: ADMIN_ROLES },
   { key: 'admin-users', label: '用户管理', to: '/admin/users', roles: ['ADMIN'] },

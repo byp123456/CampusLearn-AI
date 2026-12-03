@@ -3,7 +3,7 @@
 > 依据：`CampusLearn_AI_PRD.md`（AI-01~07、RAG-01~04、ADMIN-02/03、§6.8 降级矩阵）、`Implements.md`（§2 内部签名、§6 AI 答疑、§8 RAG 管理、§11 内部接口、§14 错误码、§17.4 同步 SLO）、`AGENTS.md`（§5/§6）、`TECH_STACK.md`、`docs/00-environment.md`。
 > 定位：在 M1/M1.6/M1.7/M1.8 业务闭环之上交付**不是套壳的 AI 答疑**：检索 → 引用 → 置信度 → 低置信兜底，AI 故障不拖垮主站。
 > 状态：**已批准（G1，2026-12-02 用户："批准 M2 + 排期 A"）**：D-M2-01~09 + 契约 v1.4 增量 + 本 Spec 范围均通过；**排期 A** = 先收尾 M1.8 门禁（G4/G5/G7），再开始 M2 编码（T2.0 起）。
-> 起草：Lead（2026-12-02）；前置环境已于 2026-12-02 实测就绪（见 §1）。
+> 起草：Lead（2026-12-02）；前置环境已于 2026-12-02 实测就绪（见 §1）。**实现进度：T2.0–T2.14 已完成（2026-12-02~03）**：契约 v1.4 / ai-service 骨架+签名 / PG 迁移 / RAG 入库+检索+答疑 / 低置信缓存+质量落库 / 熔断降级 / 业务 `POST /api/v1/ai/chat` / RAG 管理 / FAQ 最小版 / 前端 `/ai` **对话流答疑页**；**seed 6 篇/63 chunk**；**T2.14 真实评测：P 引用命中 100%（74/74）、无引用 0%、N 兜底 100%（26/26）、E2E 5/5**；**ai-service 247 tests、业务单体 449 tests、前端 399 tests 全绿**；OpenAPI **v1.4.0（45 路径/53 操作）** 已同步。**下一步 G4 独立验证 → G5 审查 → G6 → G7。**
 
 - 阶段：M2 AI 答疑可信（M1.8 之后；不改变 M3/M4 范围）
 - 前置：M1/M1.5/M1.6/M1.7 已发布；M1.8 门禁（G4/G5/G7）**排期 A 要求先收尾**（2026-12-02 用户批准）
@@ -80,6 +80,7 @@
 1. `docs/kb/` 下按课程生成 demo 知识库 Markdown（例：`java-spring.md`、`dsa.md`、`mysql-perf.md`、`redis-cache.md`、`rag-vector.md`、`vue-ts.md`），每 Gate 1–2 篇、共 6–12 篇，标注 courseId 映射；内容由 Agent 起草、**人类抽检 1 次**（避免错误知识入库）。
 2. `local` profile 提供 `docs/kb` 种子入库（直接调用 ai-service 入库管道，绕过 OSS；仅开发/演示），同时保留正式链路：业务上传 `COURSE_DOC` → `/api/v1/admin/rag/ingest` → 内部签名 → ai-service。
 3. 评测集"可答集"从该语料生成；语料变更需重跑评测（PRD §10 要求）。
+4. **交付/seed 状态（2026-12-03）**：`docs/kb/` 6 篇语料（751 行）+ `README.md` + `faq-candidates.md`（32 条，9 条待确认）+ 66 条问题草案；已用真实 embedding 执行 **T2.10 seed**：开发库 6 文档 ACTIVE / **63 chunk**（11/10/10/10/12/10）/ version=1 / 幂等重放同 taskId（`docs/evidence/T2.10-seed.md`）。**语料仍待人类抽检**；抽检后修订语料重跑 `scripts/seed-kb.ps1` 自动 version+1。`docs/kb/README.md` 为文件名/标题权威登记处。
 
 ## 4. 架构与边界
 
@@ -131,7 +132,7 @@
 | course_id | BIGINT | 课程 ID（检索过滤） |
 | title | VARCHAR(255) | 文档标题 |
 | source_url | VARCHAR(1024) | OSS 公网 URL |
-| content_hash | CHAR(64) | `sha256:<hex>`；幂等键 |
+| content_hash | CHAR(64) | 裸 64 位小写 hex（sha256 原值，与内部接口 contentHash 同格式）；幂等键 |
 | version | INT | 从 1 递增；同 documentId 新 hash → 新版本 |
 | status | VARCHAR(16) | `ACTIVE`/`SUPERSEDED`/`DELETED` |
 | chunk_count | INT | 成功时写入 |
@@ -158,6 +159,10 @@
 
 `task_id VARCHAR(40) PK`、`document_id`、`course_id`、`status`（`PROCESSING`/`SUCCESS`/`FAILED`）、`fail_code`（`PARSE_FAILED`/`EMBEDDING_FAILED`/`TIMEOUT`/`STORAGE_FAILED`）、`chunk_count`、`retryable`、`version`、`error_message`（脱敏）、`created_at/updated_at`。
 
+**V2 迁移（T2.4 增量，已实现）**：追加请求快照列 `file_id`、`file_type`、`source_url`、`title`、`content_hash CHAR(64)`、`chunk_size`、`chunk_overlap`、`trace_id`；部分唯一索引 `uk_ingest_tasks_document_hash(document_id, content_hash) WHERE content_hash IS NOT NULL`（同 hash 严格幂等收敛）+ `idx(document_id, version)`。异步线程/重启恢复不依赖入参即可定位下载与解析所需信息。
+
+**任务语义**：同 hash + 当前 ACTIVE → 回放原 taskId；同 hash + 历史 SUPERSEDED（内容回退 A→B→A）→ 重新激活历史版本；FAILED + retryable → 原地重跑；服务重启遗留 PROCESSING → 启动时标 `FAILED/TIMEOUT/retryable=true`。
+
 ### 6.4 `faq_entries`（低置信兜底最小版）
 
 `id`、`course_id`（NULL=全局）、`question VARCHAR(500)`、`answer VARCHAR(2000)`、`enabled`、`created_at/updated_at`；索引 `idx(course_id, enabled)`。
@@ -168,9 +173,9 @@
 
 ### 6.6 迁移
 
-`ai-service/src/main/resources/db/migration/V1__rag_schema.sql`（Flyway，PG；依赖 `flyway-database-postgresql`）。测试库 `campuslearn_ai_test` 自动迁移。
+`ai-service/src/main/resources/db/migration/V1__rag_schema.sql`（Flyway，PG；依赖 `flyway-database-postgresql`）+ `V2__ingest_task_idempotency.sql`（T2.4：任务请求快照列、部分唯一幂等索引、`idx(document_id, version)`）。测试库 `campuslearn_ai_test` 自动迁移。
 
-## 7. 接口契约增量（v1.4，待审批后写入 `Implements.md` 与 `docs/openapi/v1.yaml`）
+## 7. 接口契约增量（v1.4 已写入 `Implements.md`；OpenAPI v1.4.0 已同步 T2.9）
 
 ### 7.1 业务侧（公网，保持 §6/§8/§9 语义）
 
@@ -202,15 +207,15 @@
 | GET | `/internal/v1/quality/low-confidence` | 低置信列表（P1） |
 | GET | `/internal/v1/quality/metrics` | 降级/熔断指标（P1） |
 
-> `Implements.md` 需新增 §11.4–§11.9 与 §6/§8/§9 的"实现状态"标注；`docs/openapi/v1.yaml` v1.4.0 需补 §7.1 的 paths（内部接口不进 OpenAPI）。
+> `Implements.md` 已新增 §11.4–§11.9 与 §6/§8/§9 的"实现状态"标注；`docs/openapi/v1.yaml` 已升 **v1.4.0**（T2.9 新增 `POST /api/v1/ai/chat`；内部接口不进 OpenAPI）。
 
 ## 8. 关键机制
 
 ### 8.1 文档入库（异步、幂等、版本化）
 
 1. 业务 `POST /admin/rag/ingest`：校验教师本人/运营/管理员 + 课程存在 + 文件为 `COURSE_DOC` → 生成 taskId → 事务外调用 ai-service `/internal/v1/rag/ingest`（签名）。
-2. ai-service：`documentId+contentHash` 已存在且 SUCCESS → 幂等返回原 taskId；hash 变化 → 新版本，旧版本 `SUPERSEDED`（旧 chunk 保留可审计，检索只查 ACTIVE）。
-3. 异步执行：下载 OSS 文件（公网 URL）→ 解析 → 切分（800/100 可配）→ 批量 embedding（≤10 条/批，失败重试 2 次）→ 删除旧版本 chunk（或标记）→ 写新 chunks（HNSW 索引）。
+2. 幂等/版本（T2.4 实现）：同 hash 且版本 ACTIVE → 返回原 taskId（不重跑）；同 hash 但历史版本已 SUPERSEDED（内容回退 A→B→A）→ 重新激活该版本并 SUPERSEDE 当前 ACTIVE（不新增版本/chunk）；hash 变化 → 新任务 version+1，成功后旧 ACTIVE → SUPERSEDED（旧 chunk 保留审计，检索只查 ACTIVE）；FAILED+retryable → 原地重跑；不同 hash 并发由 `pg_advisory_xact_lock(documentId)` 串行分配版本；重启遗留 PROCESSING → 启动标 FAILED/TIMEOUT/retryable。
+3. 异步执行：下载 OSS 文件（http/https、超时与大小上限）→ 解析（PDF/MD/TXT；DOCX/PPTX 走 Tika）→ 切分（800/100 可配）→ 批量 embedding（≤10/批，重试 2 次）→ **单事务**写 doc(ACTIVE)+chunks(`?::vector`)+旧版 SUPERSEDED+task SUCCESS；失败仅 task FAILED（无 half 文档）。
 4. 终态：`SUCCESS`（chunkCount/version）或 `FAILED`（failCode/retryable）；任务状态可查。
 5. 删除/下架：`DELETE /internal/v1/rag/documents/{documentId}` 软删 + 删 chunk；课程下架由业务调用 `/internal/v1/rag/course-status` 标记 `onShelf=false`，检索过滤生效（SLO T+5min）。
 
@@ -236,6 +241,7 @@ chat(courseId?, question, accessibleCourseIds, traceId)
 | 触发 | 行为 | fallbackType |
 | --- | --- | --- |
 | 检索 top1 < 阈值 | 返回 FAQ（课程级优先，其次全局）；无 FAQ → "未找到可靠内容，建议联系教师" | `FAQ` / `NONE`+text |
+| 咨询/服务类意图（关键词检测） | 不检索、不调用模型，直接 FAQ（空库则"未找到可靠内容，建议联系教师"）；不写低置信缓存 | `FAQ` / `NONE` |
 | DashScope 超时/5xx/熔断 | ai-service 返回 FAQ；业务侧若也失败 → 热门课程 + AI_BUSY | `FAQ`/`AI_BUSY`/`HOT_COURSE` |
 | ai-service 不可达/业务侧熔断 | 业务侧直接返回热门课程 + AI_BUSY（不抛 5xx） | `AI_BUSY`/`HOT_COURSE` |
 | Ollama（P1，可选） | 本地简化回答 + 引用 | `OLLAMA` |
@@ -245,12 +251,12 @@ chat(courseId?, question, accessibleCourseIds, traceId)
 - Key：`ai:lowconf:{courseId|global}:{sha256(normalized question)}`，TTL 10min，值为兜底响应 JSON（FAQ/未找到），避免重复打爆模型/检索。
 - Redis 3.2 兼容（D-M1-20）：只用 `SETEX/GET`。
 
-### 8.5 韧性参数（可配，默认值待 D-M2-06 审批）
+### 8.5 韧性参数（可配；默认值按 T2.14 实测调优，见 D-M2-11）
 
 | 链路 | 超时 | 熔断 |
 | --- | --- | --- |
-| 业务→ai-service | connect 2s / read 5s | failureRate 50%（滑动窗口 20，慢调用 5s 占比 50%），open 30s |
-| ai-service→DashScope | connect 2s / read 10s | failureRate 50%（窗口 20），open 30s |
+| 业务→ai-service | connect 2s / read **25s**（覆盖 ai-service 内部模型 20s 超时 + 兜底返回） | failureRate 50%（滑动窗口 20，慢调用 **15s** 占比 50%），open 30s |
+| ai-service→DashScope | connect 2s / read **20s** | failureRate 50%（窗口 20，慢调用 **15s** 占比 50%），open 30s |
 | SSE（P1） | 首 token 3s / 总 60s / 心跳 15s | 同 chat |
 
 ### 8.6 可观测与安全
@@ -263,7 +269,7 @@ chat(courseId?, question, accessibleCourseIds, traceId)
 
 - `ai-service` 独立 Maven 工程 + 自备 `mvnw`；端口 8081；`application.yml` 读取环境变量：
   `DASHSCOPE_API_KEY`、`INTERNAL_SIGN_SECRET`、`PG_URL/PG_USER/PG_PASSWORD`、`REDIS_HOST/PORT/PASSWORD`、`app.ai.model.chat=qwen-plus`、`app.ai.model.embedding=text-embedding-v3`、`app.ai.rag.top-k=5`、`app.ai.rag.similarity-threshold=0.5`、`app.ai.rag.ef-search=40`、`app.ai.lowconf-cache-ttl-seconds=600`。
-- 业务单体新增：`app.ai.base-url=http://127.0.0.1:8081`、`app.ai.connect-timeout-ms=2000`、`app.ai.read-timeout-ms=5000`。
+- 业务单体新增：`app.ai.base-url=http://127.0.0.1:8081`、`app.ai.connect-timeout-ms=2000`、`app.ai.read-timeout-ms=5000`、`app.ai.internal-sign.secret=${INTERNAL_SIGN_SECRET}`（`caller=business-monolith`）。
 - 本地启动顺序：PG/Redis → ai-service → 业务单体 → 前端（Vite 代理）。
 - `local` profile：kb 种子入库开关 `app.ai.kb-seed-enabled=true`（仅演示）；`prod` 关闭。
 
@@ -273,7 +279,7 @@ chat(courseId?, question, accessibleCourseIds, traceId)
 | --- | --- | --- |
 | AC-M2-01 | 引用强制 | 可答集回答 citations 非空且 documentId 属于可访问课程；无引用率 0 |
 | AC-M2-02 | 阈值兜底 | 低于阈值 query 不生成实质回答，`fallbackType=FAQ` 或返回"未找到"；low_confidence_queries 落库 |
-| AC-M2-03 | 入库幂等/版本 | 同 documentId+hash 重复入库返回同 taskId/version；hash 变化 → version+1，旧版 SUPERSEDED，检索只命中新版 |
+| AC-M2-03 | 入库幂等/版本 | 同 documentId+hash 重复入库返回同 taskId（当前 ACTIVE 真幂等；历史 SUPERSEDED 版本回退 A→B→A 时重新激活，不新增版本/chunk）；hash 变化 → version+1、旧版 SUPERSEDED、检索只命中新版；FAILED(retryable) 原地重跑；重启遗留 PROCESSING 恢复 FAILED/TIMEOUT/retryable |
 | AC-M2-04 | 检索过滤 | 下架/删除后 T+5min/T+1min 检索不可返回；跨课程不可见 |
 | AC-M2-05 | 降级可执行 | 模拟 DashScope 超时 → 熔断计数增加 → 返回 FAQ/AI_BUSY；traceId 可串联；主站核心 API 仍可用 |
 | AC-M2-06 | 低置信缓存 | 同 query 短时间重复 → 命中 Redis 缓存，不重复调用模型（测试断言） |
@@ -284,12 +290,14 @@ chat(courseId?, question, accessibleCourseIds, traceId)
 | AC-M2-11 | 测试 | ai-service 单测+集成（真实 PG/Redis；DashScope 用可替换 Fake/测试 profile，另跑一次真实 API smoke）；业务侧契约测试；无 skip |
 | AC-M2-12 | 构建 | 业务五条命令 + `cd ai-service && ./mvnw clean verify` 全绿；产物存在 |
 | AC-M2-13 | SSE（P1） | 帧序 meta→token*→citation→done；error/heartbeat；断开停止生成 |
-| AC-M2-14 | 前端 | 答疑页可提问/展示引用/置信度/兜底提示/错误态；3003/429/降级文案正确 |
+| AC-M2-14 | 前端 | 答疑页为对话流（气泡+页内历史，后端单轮）；可提问/展示引用/置信度/兜底提示/错误态；3003/429/降级文案正确；刷新清空历史（多轮持久化 P1） |
+
+> **T2.14 实测结果（2026-12-03）**：P 集引用命中 **100%（74/74）**、P 无引用 **0%**、N 集兜底 **100%（26/26）**、E2E **5/5 PASS**（含停 ai-service 后 AI_BUSY+热门课程、业务主站 200）；详见 `docs/evidence/M2-eval-report.md`、`docs/evidence/M2-e2e.md`。
 
 ## 11. 测试策略
 
 - **ai-service 单元**：chunk/parse、prompt 组装、引用解析、阈值判定、兜底选择、签名（HMAC/nonce）、低置信缓存 key/TTL。
-- **ai-service 集成（真实 PG + Redis）**：入库幂等/版本/失败码、HNSW 检索排序与过滤、删除/下架同步、低置信落库。
+- **ai-service 集成（真实 PG + Redis）**：入库幂等/版本/失败码、回退重新激活（A→B→A）、FAILED 原地重跑、重启 PROCESSING 恢复、HNSW 检索排序与过滤、删除/下架同步、低置信落库。
 - **降级链路**：DashScope Fake（超时/5xx）→ 熔断 → FAQ；DashScope 真实 API smoke（`AI_REAL_API_SMOKE=true` 时执行，默认跳过不算 skip？——必须显式运行一次并留证据，不放在 CI 默认门禁）。
 - **业务侧**：契约测试（正常/参数/权限/降级）、内部签名 mock、AI 不可达降级、traceId。
 - **评测**：`docs/spec/M2-eval-set.md` 的 100 条 → 脚本输出引用命中率/兜底率/P95 延迟 → `docs/evidence/M2-eval-report.md`。
@@ -313,7 +321,7 @@ chat(courseId?, question, accessibleCourseIds, traceId)
 | 项 | 内容 |
 | --- | --- |
 | 环境 | ✅ 2026-12-02 就绪（PG+pgvector+Key+依赖缓存） |
-| 契约 | 需 v1.4：Implements §11.4–§11.9 + §6/§8/§9 实现状态；OpenAPI v1.4.0 新增 §7.1 paths |
+| 契约 | ✅ v1.4：Implements §11.4–§11.9 + §6/§8/§9 实现状态；OpenAPI **v1.4.0（45 路径/53 操作）** 已同步 AI 答疑 + admin RAG/FAQ 路径 |
 | M1.8 | 门禁未闭环（G4/G5/G7）；**排期 A：先收尾 M1.8 门禁再开始 M2 编码**（2026-12-02 用户批准） |
 | 排期 | G1 ✅ 2026-12-02 → M1.8 G4/G5/G7（约 0.5–1d）→ ai-service 骨架+签名 1d → RAG 入库/检索 1.5d → 答疑/兜底 1d → 业务/前端 1d → 评测/演练/门禁 1d |
 | 人工事项 | ① ✅ 审批 D-M2-01~09（2026-12-02）；② M1.8 G7 审批；③ 抽检 demo 语料；④ 评测集抽样（26+74）与 G7 发布审批 |
@@ -338,3 +346,5 @@ chat(courseId?, question, accessibleCourseIds, traceId)
 | --- | --- | --- | --- |
 | v0.1 | 2026-12-02 | 初稿：M2 范围/架构/数据模型/内部契约/验收/决策（环境已实测就绪） | 待审批 |
 | v0.2 | 2026-12-02 | G1 批准：D-M2-01~09 + 契约 v1.4 增量 + 范围；排期 A（先 M1.8 门禁后 M2 编码） | ✅ 用户批准 |
+
+

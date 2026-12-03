@@ -3,6 +3,7 @@ target/
 *.class
 *.jar
 !.mvn/wrapper/maven-wrapper.jar
+!ai-service/.mvn/wrapper/maven-wrapper.jar
 
 # IDE
 .idea/

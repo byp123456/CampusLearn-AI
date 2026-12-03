@@ -87,6 +87,27 @@ cd ai-service
 | G7 发布 | 人类审批（含 M1.8 收尾） |
 | G8 沉淀 | 契约 v1.4 回填、决策/证据归档、README 更新 |
 
+## 7. 执行状态（滚动更新）
+
+| 任务 | 状态 | 证据 |
+| --- | --- | --- |
+| T2.0 契约 v1.4 | ✅ 完成（2026-12-02）：`Implements.md` v1.4（§11.4–§11.9 内部接口、§6/§8/§9 实现状态、§11.3 健康组件、§18 CHANGELOG；无 breaking） | `Implements.md`；OpenAPI 仍 v1.3.1（T2.9 同步） |
+| T2.1 ai-service 骨架 | ✅ 完成（2026-12-02）：独立 Maven 工程（自带 wrapper、端口 8081、Boot 3.3.13 + Alibaba M6.1 + Spring AI M6 + pgvector + Resilience4j）；**Nacos 传递依赖已 exclude 且 classpath 无 Nacos**（D-M2-09 闭环，无需回退登记）；内部签名过滤器 + `/internal/v1/health` | `ai-service/**`；`docs/evidence/self-M2-T2.1-T2.2.md` |
+| T2.2 PG 迁移 | ✅ 完成（2026-12-02）：Flyway `V1__rag_schema.sql` 在 `campuslearn_ai_test` 成功；5 表 + `vector(1024)` + HNSW `vector_cosine_ops` + UNIQUE/FK/12 索引；`hnsw.ef_search` 可配 | `ai-service/src/main/resources/db/migration/V1__rag_schema.sql`；同上证据 |
+| T2.3 内部签名（业务侧客户端） | ✅ 完成（2026-12-03）：`InternalSigner`（§2 逐字实现）+ `InternalAiClient`（RestClient 2s/5s 超时、traceId、错误映射）+ 配置；41 新增测试，业务全量 **363 tests** 全绿；与 ai-service 冻结黄金向量互验一致 | `campuslearn-core/src/main/java/com/campuslearn/ai/**`；`docs/evidence/self-M2-T2.3.md` |
+| T2.4 RAG 入库管道 | ✅ 完成（2026-12-03）：`POST/GET /internal/v1/rag/ingest` 异步任务、幂等（部分唯一索引）、版本化（SUPERSEDED）、A→B→A 回退重新激活、FAILED 原地重跑、重启 PROCESSING 恢复、PDF/MD/TXT/DOCX/PPTX 解析、800/100 切分、批 embedding、`?::vector` 写 PG、V2 迁移；**90 tests** 全绿 | `ai-service/src/main/java/com/campuslearn/ai/rag/**`；`docs/evidence/self-M2-T2.4.md` |
+| T2.5 RAG 检索（topK/efSearch/课程过滤） | ✅ 完成（2026-12-03）：`POST /internal/v1/rag/search`；ACTIVE 文档 + course 过滤 + `on_shelf` 过滤（LEFT JOIN/COALESCE 默认上架）、`set_config(hnsw.ef_search)`、similarity=1-余弦距离；V3 `rag_course_status`；检索 31 tests | `docs/evidence/self-M2-T2.5-T2.6.md` |
+| T2.6 答疑编排（引用/置信度/兜底） | ✅ 完成（2026-12-03）：`POST /internal/v1/chat`；检索→阈值→prompt→ChatModel→引用强制校验→FAQ/未找到兜底；模型异常 200 兜底；39 tests；Fake Embedding/ChatModel 零外网 | 同上（ai-service **161 tests** 全绿） |
+| T2.7 低置信 Redis 缓存 + 质量落库 | ✅ 完成（2026-12-03）：key `ai:lowconf:{courseId|global}:{sha256(normalized)}` TTL 600s；缓存命中在检索/模型前短路；首次低置信写 `low_confidence_queries`（trace/user/course/query_hash/preview/similarity/fallback_type）；Redis 故障不打断答疑 | ai-service **218 tests**（T2.7/T2.8 共 57 新增）；`docs/evidence/self-M2-T2.7-T2.8.md` |
+| T2.8 韧性（超时/熔断/降级演练） | ✅ 完成（2026-12-03）：Resilience4j 双熔断 `dashscope-chat`/`dashscope-embedding`（50%/20/10 次/30s/半开 3/慢调用 5s）；OPEN 短路→200 兜底 + `circuitState=OPEN`；指标 `ai_chat_fallback_total`/`ai_chat_latency_seconds`；health 只加 `circuitState` | 同上 |
+| T2.9 业务 `/api/v1/ai/chat` + 降级 | ✅ 完成（2026-12-03）：鉴权/限流 20 次/分（6001）/可访问课程（3003）/事务外调用/熔断 OPEN 或 ai-service 异常→200 AI_BUSY+热门课程；FAQ/NONE 透传；OpenAPI v1.4.0 已同步 | 业务 **406 tests**；`docs/evidence/self-M2-T2.9.md` |
+| T2.13 前端 `/ai` 答疑页 | ✅ 完成（2026-12-03）：替换 ComingSoon；**对话流 UI（用户右/AI 左气泡、页内历史、新对话、Enter 发送）** + 课程选择/引用/置信度/FAQ/AI_BUSY 热门课/错误态；后端仍单轮独立问答（多轮持久化 P1）；type-check/test/build 全绿 | 前端 **55 files / 399 tests**；`docs/evidence/self-M2-T2.13.md` |
+| T2.10 语料/seed | ✅ 完成（2026-12-03）：`docs/kb/` 6 篇 + `seed-manifest.json` + `scripts/seed-kb.ps1`；**真实 DashScope embedding 已 seed 开发库：6 文档/63 chunk（11/10/10/10/12/10）/version=1/幂等重放同 taskId**；语料仍**待人工抽检**（D-M2-07） | `docs/evidence/T2.10-seed.md` |
+| T2.14 评测/降级演练 | ✅ 完成（2026-12-03）：`docs/eval/M2-eval-set.json` 100 条（26 N+74 P）+ `scripts/eval-m2.ps1` / `scripts/e2e-m2-chat.ps1`；真实评测 P 引用 **100%（74/74）**、无引用 **0%**、N 兜底 **100%（26/26）**、E2E **5/5 PASS**；修复 DashScope options/超时/熔断/咨询意图兜底 | `docs/evidence/M2-eval-report.md`、`M2-e2e.md`、`self-M2-T2.14-fix.md` |
+| T2.11 RAG 管理接口 | ✅ 完成（2026-12-03）：ai-service 删除/上下架同步（T+1min/T+5min SLO）；业务 admin ingest/任务状态/文档列表/删除/检索（教师本人/运营/管理员）；V10 复用 `course_documents` 扩列 + 软删；AFTER_COMMIT 同步钩子（失败只 warn） | ai-service **241 tests**、业务 **447 tests**；`docs/evidence/self-M2-T2.11-T2.12.md` |
+| T2.12 FAQ 最小版 | ✅ 完成（2026-12-03）：ai-service FAQ 查询/运营 CRUD（§11.8）；业务 `/api/v1/admin/ai/faq` CRUD/list（OPERATOR/ADMIN）；低置信兜底 enabled+课程优先，新增即生效、禁用/删除后 NONE | 同上；OpenAPI 已同步 7 路径/9 操作 |
+| T2.14 评测/降级演练 | ⏳ 下一步（需先 T2.10 seed） | — |
+
 ## 6. 风险与回退
 
 | 风险 | 触发 | 处置 |
@@ -96,4 +117,4 @@ cd ai-service
 | HNSW 召回不足 | 评测引用命中率 <90% | 调 `ef_search`/topK/切分大小；必要时加 rerank（P1，RAG-03） |
 | 无 KB 语料导致无法评测 | T2.10 未完成 | 先落 demo 语料再进 T2.14；不允许"只测单条样例"充当评测 |
 | 沙箱/网络导致真实模型测试不稳定 | 会话环境 | 真实 smoke 单独执行留证；默认测试用 Fake（不降低断言强度） |
-| M1.8 门禁与 M2 争抢审查资源 | 排期 | 先 M1.8 G7（半天），M2 编码并行；M2 G4/G5 排在其后 |
+| M1.8 门禁与 M2 争抢审查资源 | 排期 | M1.8 G7 已按用户指示跳过（发布追认延后），M2 已先行开工 |

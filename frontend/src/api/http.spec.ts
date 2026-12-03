@@ -178,6 +178,35 @@ describe('Axios 响应拦截器错误映射', () => {
     expect(apiError.code).toBe(NETWORK_ERROR_CODE)
     expect(apiError.message).toContain('网络异常')
   })
+
+  it('请求超时（Axios ECONNABORTED，无响应）→ 友好超时文案 + isTimeout 细分', () => {
+    const apiError = toApiError({
+      config: {},
+      response: undefined,
+      code: 'ECONNABORTED',
+      message: 'timeout of 15000ms exceeded'
+    } as unknown as AxiosError)
+
+    expect(apiError.code).toBe(NETWORK_ERROR_CODE)
+    expect(apiError.isTimeout).toBe(true)
+    expect(apiError.message).toBe('请求超时，请稍后重试')
+    // 不把 Axios 技术细节暴露给用户
+    expect(apiError.message).not.toContain('timeout')
+    expect(apiError.message).not.toContain('ECONNABORTED')
+  })
+
+  it('Node http 适配器 ETIMEDOUT 同样细分为超时（保持 NETWORK_ERROR 错误码）', () => {
+    const apiError = toApiError({
+      config: {},
+      response: undefined,
+      code: 'ETIMEDOUT',
+      message: 'timeout of 15000ms exceeded'
+    } as unknown as AxiosError)
+
+    expect(apiError.code).toBe(NETWORK_ERROR_CODE)
+    expect(apiError.isTimeout).toBe(true)
+    expect(apiError.message).toBe('请求超时，请稍后重试')
+  })
 })
 
 describe('响应头解析与参数收敛', () => {  it('parseRetryAfter 支持秒数与 HTTP-date', () => {

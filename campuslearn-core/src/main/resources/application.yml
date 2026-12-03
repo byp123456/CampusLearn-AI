@@ -96,6 +96,62 @@ app:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
   payment:
     callback-secret: ${PAYMENT_CALLBACK_SECRET:}
+  # M2 T2.3：业务单体 → ai-service 内部接口配置（Implements.md §2/§11、M2 Spec §8.5/§9）
+  ai:
+    # 内部服务地址（ai-service 独立部署，端口 8081；本地默认即可，生产用环境变量覆盖）
+    base-url: ${AI_SERVICE_BASE_URL:http://127.0.0.1:8081}
+    # 禁止无限等待：connect 2s（契约 §8.5，可环境变量覆盖）
+    connect-timeout-ms: ${AI_CONNECT_TIMEOUT_MS:2000}
+    # R-2（2026-12-03）：read 默认 25s，必须覆盖 ai-service 内部 DashScope read 20s
+    # （spring.ai.dashscope.read-timeout=${AI_DASHSCOPE_READ_TIMEOUT_SECONDS:20}）+ 兜底返回，
+    # 否则真实模型延迟（实测 P50≈7s、P95≈12s）会被业务侧先判超时降级为 AI_BUSY；
+    # ingest/search 等短请求耗远低于该上限，不构成无限等待；仍可用 AI_READ_TIMEOUT_MS 覆盖。
+    read-timeout-ms: ${AI_READ_TIMEOUT_MS:25000}
+    # 内部签名 caller（§2.2 固定 business-monolith）
+    caller: ${AI_INTERNAL_CALLER:business-monolith}
+    internal-sign:
+      # RED-06：密钥只来自环境变量，禁止硬编码/入库/入日志；支持 secret/secret-next 双密钥轮换
+      secret: ${INTERNAL_SIGN_SECRET:}
+      secret-next: ${INTERNAL_SIGN_SECRET_NEXT:}
+    # M2 G5 MAJ-03：RAG 同步钩子异步化（课程上下架 / 文档删除 AFTER_COMMIT 只提交任务，不阻塞主接口）
+    # 语义：异步尽力，失败/超时/队列满只 warn（不重试、不阻塞），可人工重试；本轮不引入 outbox（G7 风险登记）
+    sync:
+      # 紧急止血开关：false=丢弃异步同步（仅 warn），主业务不受影响
+      enabled: ${AI_SYNC_ENABLED:true}
+      # 有界线程池：后台同步线程数 / 等待队列容量（满则拒绝并 warn，绝不回压主业务线程）
+      pool-size: ${AI_SYNC_POOL_SIZE:2}
+      queue-capacity: ${AI_SYNC_QUEUE_CAPACITY:64}
+      # 单次远程调用有界超时（超时中断并 warn，不占用线程池等待 ai-service 的 25s read 超时）
+      timeout-ms: ${AI_SYNC_TIMEOUT_MS:5000}
+      keep-alive-seconds: ${AI_SYNC_KEEP_ALIVE_SECONDS:60}
+      # 应用关闭时等待在途异步同步完成的毫秒数
+      shutdown-await-ms: ${AI_SYNC_SHUTDOWN_AWAIT_MS:5000}
+    # M2 T2.9：公网 AI 答疑（Implements.md §6.1/§1.7；M2 Spec §8.3/§8.5）
+    chat:
+      # 契约 §1.7：答疑 20 次/分钟/用户（令牌桶，key 含 userId；超阈值 429/6001）
+      rate-limit-per-minute: ${AI_CHAT_RATE_LIMIT_PER_MINUTE:20}
+      rate-limit-window-seconds: ${AI_CHAT_RATE_LIMIT_WINDOW_SECONDS:60}
+      # 传给 ai-service 的可访问课程上限（防请求体膨胀，硬上限 200）
+      max-accessible-courses: ${AI_CHAT_MAX_ACCESSIBLE_COURSES:100}
+      # 业务侧降级附带的“热门上架课程”条数（契约 §8.3 ≤5）
+      hot-courses-size: ${AI_CHAT_HOT_COURSES_SIZE:5}
+      # 模型覆写：留空 = 由 ai-service app.ai.model.chat 决定（AGENTS §6.2 禁止硬编码模型名）
+      model: ${AI_CHAT_MODEL:}
+      fallback:
+        # ai-service 不可用/超时/熔断时的兜底文案（不暴露内部错误码/堆栈）
+        ai-busy-answer: ${AI_CHAT_FALLBACK_AI_BUSY_ANSWER:AI 服务当前繁忙，本次未能生成可靠回答；已为你展示热门课程，请稍后重试。}
+      circuit-breaker:
+        # 业务→ai-service 熔断（M2 Spec §8.5 / D-M2-06：failureRate 50%、窗口 20、慢调用占比 50%、open 30s）
+        # R-2b（2026-12-03）：慢调用阈值默认 15s，必须大于真实 AI 答疑 P50/P95（T2.14 实测 P50≈7s、P95≈12s），
+        # 否则正常的慢响应会被计为慢调用，约 10 次调用（minimum-number-of-calls）后可能误 OPEN 30s；
+        # 仍可用 AI_CHAT_CB_SLOW_CALL_MS 覆盖。
+        failure-rate-threshold: ${AI_CHAT_CB_FAILURE_RATE:50}
+        sliding-window-size: ${AI_CHAT_CB_SLIDING_WINDOW:20}
+        minimum-number-of-calls: ${AI_CHAT_CB_MIN_CALLS:10}
+        open-state-seconds: ${AI_CHAT_CB_OPEN_STATE_SECONDS:30}
+        slow-call-duration-ms: ${AI_CHAT_CB_SLOW_CALL_MS:15000}
+        slow-call-rate-threshold: ${AI_CHAT_CB_SLOW_CALL_RATE:50}
+        permitted-calls-in-half-open-state: ${AI_CHAT_CB_HALF_OPEN_CALLS:3}
 
 logging:
   level:

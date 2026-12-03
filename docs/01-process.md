@@ -101,10 +101,11 @@ $ <命令原文>
 | M1.5 前端（Web） | `docs/spec/FE-mvp.md` | `docs/plan/FE-tdd.md` | ✅ F1–F9 完成（185 tests，生产构建无 mock-pay） | ✅ 随 M1 G4 | ✅ 随 M1 G5 | ✅ 随 M1 G7（2026-12-01） | ✅ 已发布 |
 | M1.6 资料/权限/文件 | `docs/spec/M1.6-profile-role-upload.md` | `docs/plan/M1.6-tdd.md` | ✅ 后端+前端完成（202 tests / 233 tests，OSS 真实上传） | ✅ 随 M1 G4 | ✅ 随 M1 G5 | ✅ 随 M1 G7 发布（2026-12-01，接受 A-1～A-6） | ✅ 已发布 |
 | M1.7 学习模块 | `docs/spec/M1.7-learning.md` | `docs/plan/M1.7-tdd.md` | ✅ 后端 47 类/234 tests + 前端 44 文件/299 tests（E2E 20/20） | ✅ G4 R3 PASS WITH RISKS | ✅ G5 复审通过 | ✅ **G7 已发布**（2026-12-01，接受 A-L1～A-L12） | ✅ 已发布 |
-| M1.8 教师学习管理 | `docs/spec/M1.8-teacher-learning.md` v0.2 | `docs/plan/M1.8-tdd.md` | ✅ 后端 58 类/322 tests + 前端 52 文件/347 tests（G5 修复轮自测全绿；E2E smoke 见 `docs/evidence/self-M1.8-fix.md`） | ⏳ 待 G4 r2 全量复跑 | ✅ G5 审查完成 → 修复轮完成（`docs/reviews/M1.8-review.md` BLK-01～05/MAJ-01～08 已修，待 G5 复审） | ✅ P0 范围已批准（2026-12-02）；D-L-18～22 待 G7 追认 | 🚧 待 G4 r2/G5 复审/G7 |
-| M2 AI 答疑 | `docs/spec/M2-ai-chat.md` v0.2 · 评测 `docs/spec/M2-eval-set.md` | `docs/plan/M2-tdd.md` v0.2（T2.0–T2.17） | -（排期 A：M1.8 G7 后开始） | - | - | ✅ **G1 已批准**（2026-12-02 用户："批准 M2 + 排期 A"） | 前置环境 ✅ 2026-12-02 就绪（PG18.7+pgvector0.8.7、DashScope 实测 200、M2 依赖已缓存）；**排期 A：先收尾 M1.8 门禁再编码** |
+| M1.8 教师学习管理 | `docs/spec/M1.8-teacher-learning.md` v0.2 | `docs/plan/M1.8-tdd.md` | ✅ 后端 58 类/322 tests + 前端 52 文件/347 tests（G4 r2 独立复跑 3 次一致；E2E smoke 51/51） | ✅ **G4 r2 PASS WITH RISKS**（`M1.8-g4-verification-r2.md`） | ✅ **G5 r2 APPROVE WITH FINDINGS**（BLK 5/5 闭环、MAJ 7/8、0 新增 blocking/major；`M1.8-review-r2.md`） | ⏭ **G7 跳过**（2026-12-02 用户指示，先开始 M2）；A-1～A-10 与发布审批延后追认 | 🚧 已过 G6；发布待追认（不阻塞 M2） |
+| M2 AI 答疑 | `docs/spec/M2-ai-chat.md` v0.2 · 评测 `docs/spec/M2-eval-set.md` | `docs/plan/M2-tdd.md` v0.2（T2.0–T2.17） | ✅ **编码完成（T2.0–T2.14）**：ai-service **247 tests**、业务 **449 tests**、前端 **399 tests** 全绿；T2.14 真实评测 P 引用 100%（74/74）/无引用 0%/N 兜底 100%/E2E 5/5；OpenAPI v1.4.0（45 路径/53 操作） | ⏳ 待 G4 独立验证 | ⏳ 待 G5 审查 | ✅ G1 已批准（2026-12-02）；M1.8 G7 按用户指示跳过 | 🚧 **待 G4/G5/G6/G7**；语料/FAQ 仍需人工抽检/确认 |
 | M3 推荐与运营 | - | - | - | - | - | - | 未开始（画像数据侧已就绪：`user_learning_profiles` + `LearningProfileApi`） |
 | M4 硬化 | - | - | - | - | - | - | 未开始 |
+
 
 
 

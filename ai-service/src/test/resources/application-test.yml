@@ -1,0 +1,65 @@
+# test profile：ai-service 集成测试（真实 PG test 库 + 真实 Redis database=1）
+# 禁止：H2 / mock PG/Redis 核心行为 / 连接业务 MySQL（RED-03）/ 调用真实 DashScope 外网
+spring:
+  datasource:
+    url: ${PG_TEST_URL}
+    username: ${PG_USER}
+    password: ${PG_PASSWORD}
+    hikari:
+      pool-name: ai-service-test-pool
+      maximum-pool-size: 5
+      connection-timeout: 3000
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      # 测试固定 database=1，避免污染 local/dev 的 db=2
+      database: 1
+  ai:
+    dashscope:
+      # 假 Key：仅为满足"配置存在"断言，测试不允许发起真实外网调用
+      api-key: test-key
+      # T2.14 调优：与生产默认一致（10s→20s，覆盖真实 P95≈10.2s）；测试只断言配置值，不发起外网调用
+      read-timeout: 20
+      chat:
+        options:
+          model: test-chat-model
+      embedding:
+        options:
+          model: test-embedding-model
+          dimensions: 1024
+
+app:
+  ai:
+    # 测试固定模型名，验证"模型名经配置注入、禁止硬编码"（M2 Spec §8.2）
+    model:
+      chat: test-chat-model
+      embedding: test-embedding-model
+      # T2.6：温度/最大 token 配置化（断言 prompt options 来自配置）
+      temperature: 0.2
+      max-tokens: 800
+    rag:
+      # T2.6 阈值判定固定 0.5（低置信用例：无关向量 similarity≈0 < 0.5）
+      similarity-threshold: 0.5
+      ingest:
+        # 仅测试：入库 fixture 由本机 JDK HttpServer(127.0.0.1) 提供，需放行回环地址；
+        # 生产 application.yml 保持 false（SSRF 基础防护），security 单测单独覆盖默认拒绝行为
+        allow-private-addresses: true
+        # 测试超时收紧，避免异常路径拖慢测试（真实默认值由 application.yml 断言覆盖）
+        connect-timeout-millis: 2000
+        read-timeout-millis: 3000
+  internal-sign:
+    # 测试专用假密钥（非真实凭据，禁止替换为真实 INTERNAL_SIGN_SECRET）
+    secret: test-internal-sign-secret
+    secret-next: test-internal-sign-secret-next
+    timestamp-window-seconds: 300
+    allowed-caller: business-monolith
+
+logging:
+  level:
+    com.campuslearn.ai: INFO
+    org.flywaydb: INFO

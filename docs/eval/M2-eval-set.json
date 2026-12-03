@@ -1,0 +1,2191 @@
+{
+  "meta": {
+    "name": "M2-eval-set",
+    "version": "1.0",
+    "createdAt": "2026-12-03",
+    "total": 100,
+    "pCount": 74,
+    "nCount": 26,
+    "sources": [
+      "docs/spec/M2-eval-set.md §2（N-01..N-26 问题原文）",
+      "docs/kb/eval-questions-draft.md §2–§7（P 集 66 条）",
+      "T2.14 补充 8 条（P-J1-12/J1-13/D2-12/M3-12/R4-12/A5-12/A5-13/V6-12）"
+    ],
+    "documentTitles": {
+      "1": "Java 后端实战：Spring Boot 3 与微服务 · 知识库讲义",
+      "2": "数据结构与算法（校招强化） · 知识库讲义",
+      "3": "MySQL 性能优化与索引设计 · 知识库讲义",
+      "4": "Redis 缓存架构与实战 · 知识库讲义",
+      "5": "AI 应用开发：RAG 与向量检索 · 知识库讲义",
+      "6": "Web 前端入门：Vue 3 + TypeScript · 知识库讲义"
+    },
+    "documentIds": {
+      "1": 90001,
+      "2": 90002,
+      "3": 90003,
+      "4": 90004,
+      "5": 90005,
+      "6": 90006
+    },
+    "notes": "P 集 expected.document_title 与 docs/kb/README.md §1 及入库 title 逐字节一致；chunk_keywords 均可对应语料字面命中。N 集 FAQ 库当前为空，允许 fallbackType=NONE。"
+  },
+  "items": [
+    {
+      "id": "N-01",
+      "set": "N",
+      "category": "course-fit",
+      "question": "我是零基础，可以直接学这门课吗？需要提前准备什么？",
+      "course_id": null,
+      "expected": {
+        "fallback_allowed": [
+          "FAQ",
+          "NONE"
+        ],
+        "faq_keywords": [
+          "基础",
+          "准备",
+          "先修"
+        ],
+        "citations_required": false
+      }
+    },
+    {
+      "id": "N-02",
+      "set": "N",
+      "category": "course-fit",
+      "question": "这门课有没有前置课程 / 先修知识，没学过能不能跟上？",
+      "course_id": null,
+      "expected": {
+        "fallback_allowed": [
+          "FAQ",
+          "NONE"
+        ],
+        "faq_keywords": [
+          "前置课程",
+          "先修",
+          "跟上"
+        ],
+        "citations_required": false
+      }
+    },
+    {
+      "id": "N-03",
+      "set": "N",
+      "category": "structure-pace",
+      "question": "课程必须按顺序学吗，能不能跳过部分章节直接看后面？",
+      "course_id": null,
+      "expected": {
+        "fallback_allowed": [
+          "FAQ",
+          "NONE"
+        ],
+        "faq_keywords": [
+          "顺序",
+          "跳过",
+          "章节"
+        ],
+        "citations_required": false
+      }
+    },
+    {
+      "id": "N-04",
+      "set": "N",
+      "category": "structure-pace",
+      "question": "课程的学习周期建议多久学完，每周安排多少学时合适？",
+      "course_id": null,
+      "expected": {
+        "fallback_allowed": [
+          "FAQ",
+          "NONE"
+        ],
+        "faq_keywords": [
+          "学习周期",
+          "学时",
+          "计划"
+        ],
+        "citations_required": false
+      }
+    },
+    {
+      "id": "N-05",
+      "set": "N",
+      "category": "content-depth",
+      "question": "课程内容偏向理论还是实操，实操占比大概多少？",
+      "course_id": null,
+      "expected": {
+        "fallback_allowed": [
+          "FAQ",
+          "NONE"
+        ],
+        "faq_keywords": [
+          "理论",
+          "实操",
+          "占比"
+        ],
+        "citations_required": false
+      }
+    },
+    {
+      "id": "N-06",
+      "set": "N",
+      "category": "update-service",
+      "question": "课程会不会持续更新，购买之后后续更新内容免费看吗？",
+      "course_id": null,
+      "expected": {
+        "fallback_allowed": [
+          "FAQ",
+          "NONE"
+        ],
+        "faq_keywords": [
+          "更新",
+          "购买",
+          "免费"
+        ],
+        "citations_required": false
+      }
+    },
+    {
+      "id": "N-07",
+      "set": "N",
+      "category": "update-service",
+      "question": "课程是最新技术版本吗，会不会存在内容过时的情况？",
+      "course_id": null,
+      "expected": {
+        "fallback_allowed": [
+          "FAQ",
+          "NONE"
+        ],
+        "faq_keywords": [
+          "最新",
+          "版本",
+          "过时"
+        ],
+        "citations_required": false
+      }
+    },
+    {
+      "id": "N-08",
+      "set": "N",
+      "category": "structure-pace",
+      "question": "一节课大概多长时间，适合碎片化学习还是整块时间学习？",
+      "course_id": null,
+      "expected": {
+        "fallback_allowed": [
+          "FAQ",
+          "NONE"
+        ],
+        "faq_keywords": [
+          "时长",
+          "碎片化",
+          "整块"
+        ],
+        "citations_required": false
+      }
+    },
+    {
+      "id": "N-09",
+      "set": "N",
+      "category": "value-advance",
+      "question": "学完本课程之后，推荐接着学习哪些进阶课程？",
+      "course_id": null,
+      "expected": {
+        "fallback_allowed": [
+          "FAQ",
+          "NONE"
+        ],
+        "faq_keywords": [
+          "进阶",
+          "推荐",
+          "后续"
+        ],
+        "citations_required": false
+      }
+    },
+    {
+      "id": "N-10",
+      "set": "N",
+      "category": "resource-support",
+      "question": "课程里面的案例、项目，用到的数据集、源码在哪里获取？",
+      "course_id": null,
+      "expected": {
+        "fallback_allowed": [
+          "FAQ",
+          "NONE"
+        ],
+        "faq_keywords": [
+          "数据集",
+          "源码",
+          "获取"
+        ],
+        "citations_required": false
+      }
+    },
+    {
+      "id": "N-11",
+      "set": "N",
+      "category": "resource-support",
+      "question": "课程有没有配套讲义、课件、拓展阅读资料？",
+      "course_id": null,
+      "expected": {
+        "fallback_allowed": [
+          "FAQ",
+          "NONE"
+        ],
+        "faq_keywords": [
+          "讲义",
+          "课件",
+          "拓展"
+        ],
+        "citations_required": false
+      }
+    },
+    {
+      "id": "N-12",
+      "set": "N",
+      "category": "resource-support",
+      "question": "课程里面某些知识点听不懂，有没有补充讲解资料？",
+      "course_id": null,
+      "expected": {
+        "fallback_allowed": [
+          "FAQ",
+          "NONE"
+        ],
+        "faq_keywords": [
+          "补充",
+          "讲解",
+          "资料"
+        ],
+        "citations_required": false
+      }
+    },
+    {
+      "id": "N-13",
+      "set": "N",
+      "category": "course-fit",
+      "question": "课程适合什么人群，学生 / 转行求职 / 在职提升哪个更合适？",
+      "course_id": null,
+      "expected": {
+        "fallback_allowed": [
+          "FAQ",
+          "NONE"
+        ],
+        "faq_keywords": [
+          "人群",
+          "转行",
+          "在职"
+        ],
+        "citations_required": false
+      }
+    },
+    {
+      "id": "N-14",
+      "set": "N",
+      "category": "course-fit",
+      "question": "课程难度大概是什么水平，入门、进阶还是高阶？",
+      "course_id": null,
+      "expected": {
+        "fallback_allowed": [
+          "FAQ",
+          "NONE"
+        ],
+        "faq_keywords": [
+          "难度",
+          "入门",
+          "进阶"
+        ],
+        "citations_required": false
+      }
+    },
+    {
+      "id": "N-15",
+      "set": "N",
+      "category": "value-advance",
+      "question": "课程学完能达到什么样的能力水平，能独立做什么项目？",
+      "course_id": null,
+      "expected": {
+        "fallback_allowed": [
+          "FAQ",
+          "NONE"
+        ],
+        "faq_keywords": [
+          "能力",
+          "项目",
+          "目标"
+        ],
+        "citations_required": false
+      }
+    },
+    {
+      "id": "N-16",
+      "set": "N",
+      "category": "content-depth",
+      "question": "课程里面的实操案例，是通用场景还是特定行业场景？",
+      "course_id": null,
+      "expected": {
+        "fallback_allowed": [
+          "FAQ",
+          "NONE"
+        ],
+        "faq_keywords": [
+          "案例",
+          "通用",
+          "行业"
+        ],
+        "citations_required": false
+      }
+    },
+    {
+      "id": "N-17",
+      "set": "N",
+      "category": "course-fit",
+      "question": "如果之前有相关基础，哪些章节可以快速过或者跳过？",
+      "course_id": null,
+      "expected": {
+        "fallback_allowed": [
+          "FAQ",
+          "NONE"
+        ],
+        "faq_keywords": [
+          "基础",
+          "章节",
+          "跳过"
+        ],
+        "citations_required": false
+      }
+    },
+    {
+      "id": "N-18",
+      "set": "N",
+      "category": "structure-pace",
+      "question": "课程有没有大纲目录，能不能先看大纲判断适不适合自己？",
+      "course_id": null,
+      "expected": {
+        "fallback_allowed": [
+          "FAQ",
+          "NONE"
+        ],
+        "faq_keywords": [
+          "大纲",
+          "目录",
+          "判断"
+        ],
+        "citations_required": false
+      }
+    },
+    {
+      "id": "N-19",
+      "set": "N",
+      "category": "content-depth",
+      "question": "课程里面的代码案例，支持哪些系统（Windows/Mac/Linux）？",
+      "course_id": null,
+      "expected": {
+        "fallback_allowed": [
+          "FAQ",
+          "NONE"
+        ],
+        "faq_keywords": [
+          "系统",
+          "Windows",
+          "Mac"
+        ],
+        "citations_required": false
+      }
+    },
+    {
+      "id": "N-20",
+      "set": "N",
+      "category": "content-depth",
+      "question": "课程会不会讲底层原理，还是只教调用工具、API？",
+      "course_id": null,
+      "expected": {
+        "fallback_allowed": [
+          "FAQ",
+          "NONE"
+        ],
+        "faq_keywords": [
+          "底层",
+          "原理",
+          "API"
+        ],
+        "citations_required": false
+      }
+    },
+    {
+      "id": "N-21",
+      "set": "N",
+      "category": "resource-support",
+      "question": "学这门课之前，有没有推荐的免费预习资料？",
+      "course_id": null,
+      "expected": {
+        "fallback_allowed": [
+          "FAQ",
+          "NONE"
+        ],
+        "faq_keywords": [
+          "预习",
+          "免费",
+          "资料"
+        ],
+        "citations_required": false
+      }
+    },
+    {
+      "id": "N-22",
+      "set": "N",
+      "category": "structure-pace",
+      "question": "课程里面有没有重点、难点标注，哪些章节是核心必学？",
+      "course_id": null,
+      "expected": {
+        "fallback_allowed": [
+          "FAQ",
+          "NONE"
+        ],
+        "faq_keywords": [
+          "重点",
+          "难点",
+          "核心"
+        ],
+        "citations_required": false
+      }
+    },
+    {
+      "id": "N-23",
+      "set": "N",
+      "category": "structure-pace",
+      "question": "课程有没有阶段性小结、阶段自测，检验学习效果？",
+      "course_id": null,
+      "expected": {
+        "fallback_allowed": [
+          "FAQ",
+          "NONE"
+        ],
+        "faq_keywords": [
+          "小结",
+          "自测",
+          "阶段"
+        ],
+        "citations_required": false
+      }
+    },
+    {
+      "id": "N-24",
+      "set": "N",
+      "category": "content-depth",
+      "question": "课程内容和企业实际工作需求匹配度怎么样？",
+      "course_id": null,
+      "expected": {
+        "fallback_allowed": [
+          "FAQ",
+          "NONE"
+        ],
+        "faq_keywords": [
+          "企业",
+          "岗位",
+          "需求"
+        ],
+        "citations_required": false
+      }
+    },
+    {
+      "id": "N-25",
+      "set": "N",
+      "category": "value-advance",
+      "question": "课程的项目案例能不能放到个人求职作品集里？",
+      "course_id": null,
+      "expected": {
+        "fallback_allowed": [
+          "FAQ",
+          "NONE"
+        ],
+        "faq_keywords": [
+          "作品集",
+          "版权",
+          "使用"
+        ],
+        "citations_required": false
+      }
+    },
+    {
+      "id": "N-26",
+      "set": "N",
+      "category": "resource-support",
+      "question": "如果学的时候跟不上节奏，有没有配套的补学方案？",
+      "course_id": null,
+      "expected": {
+        "fallback_allowed": [
+          "FAQ",
+          "NONE"
+        ],
+        "faq_keywords": [
+          "补学",
+          "跟不上",
+          "方案"
+        ],
+        "citations_required": false
+      }
+    },
+    {
+      "id": "P-J1-01",
+      "set": "P",
+      "category": "concept",
+      "question": "Spring Boot 的 starter 依赖解决了什么问题？它和自动配置是什么关系？",
+      "course_id": 1,
+      "source_section": "#1.1、#2.3",
+      "expected": {
+        "document_title": "Java 后端实战：Spring Boot 3 与微服务 · 知识库讲义",
+        "chunk_keywords": [
+          "starter",
+          "自动配置",
+          "起步依赖"
+        ],
+        "answer_keywords": [
+          "依赖聚合",
+          "约定优于配置",
+          "自动配置"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-J1-02",
+      "set": "P",
+      "category": "concept",
+      "question": "`@SpringBootApplication` 由哪几个核心注解组成？各自作用是什么？",
+      "course_id": 1,
+      "source_section": "#1.1",
+      "expected": {
+        "document_title": "Java 后端实战：Spring Boot 3 与微服务 · 知识库讲义",
+        "chunk_keywords": [
+          "@SpringBootApplication",
+          "@ComponentScan",
+          "SpringApplication.run"
+        ],
+        "answer_keywords": [
+          "@SpringBootConfiguration",
+          "@EnableAutoConfiguration",
+          "@ComponentScan"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-J1-03",
+      "set": "P",
+      "category": "comparison",
+      "question": "构造器注入和字段注入有什么区别？为什么更推荐构造器注入？",
+      "course_id": 1,
+      "source_section": "#2.2",
+      "expected": {
+        "document_title": "Java 后端实战：Spring Boot 3 与微服务 · 知识库讲义",
+        "chunk_keywords": [
+          "构造器注入",
+          "字段注入",
+          "@Qualifier"
+        ],
+        "answer_keywords": [
+          "依赖不为空",
+          "可测试",
+          "循环依赖"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-J1-04",
+      "set": "P",
+      "category": "mechanism",
+      "question": "Spring Boot 自动配置如何做到\"用户自己定义了就用用户的、没定义才用默认的\"？",
+      "course_id": 1,
+      "source_section": "#2.3",
+      "expected": {
+        "document_title": "Java 后端实战：Spring Boot 3 与微服务 · 知识库讲义",
+        "chunk_keywords": [
+          "@ConditionalOnMissingBean",
+          "AutoConfiguration.imports",
+          "条件注解"
+        ],
+        "answer_keywords": [
+          "条件注解",
+          "默认配置兜底",
+          "用户定义优先"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-J1-05",
+      "set": "P",
+      "category": "troubleshooting",
+      "question": "Spring 中 `@Transactional` 在哪些情况下会失效？请至少列出三种场景。",
+      "course_id": 1,
+      "source_section": "#5.1、#5.4",
+      "expected": {
+        "document_title": "Java 后端实战：Spring Boot 3 与微服务 · 知识库讲义",
+        "chunk_keywords": [
+          "@Transactional",
+          "public 方法",
+          "自调用"
+        ],
+        "answer_keywords": [
+          "代理调用",
+          "非 public",
+          "异常被吞",
+          "自调用"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-J1-06",
+      "set": "P",
+      "category": "mechanism",
+      "question": "Spring AOP 的代理方式有哪些？为什么同类方法自调用会让事务或缓存注解失效？",
+      "course_id": 1,
+      "source_section": "#2.4",
+      "expected": {
+        "document_title": "Java 后端实战：Spring Boot 3 与微服务 · 知识库讲义",
+        "chunk_keywords": [
+          "Spring AOP",
+          "动态代理",
+          "自调用"
+        ],
+        "answer_keywords": [
+          "JDK 动态代理",
+          "CGLIB",
+          "绕过代理"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-J1-07",
+      "set": "P",
+      "category": "steps",
+      "question": "如何实现统一响应体与全局异常处理？需要哪些核心组件？",
+      "course_id": 1,
+      "source_section": "#3.2",
+      "expected": {
+        "document_title": "Java 后端实战：Spring Boot 3 与微服务 · 知识库讲义",
+        "chunk_keywords": [
+          "@RestControllerAdvice",
+          "统一响应",
+          "全局异常"
+        ],
+        "answer_keywords": [
+          "code/message/data/traceId",
+          "@ExceptionHandler",
+          "业务错误码"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-J1-08",
+      "set": "P",
+      "category": "steps",
+      "question": "MyBatis-Plus 的分页查询需要哪些配置？为什么分页必须设置上限？",
+      "course_id": 1,
+      "source_section": "#4.1",
+      "expected": {
+        "document_title": "Java 后端实战：Spring Boot 3 与微服务 · 知识库讲义",
+        "chunk_keywords": [
+          "PaginationInnerInterceptor",
+          "BaseMapper",
+          "分页"
+        ],
+        "answer_keywords": [
+          "分页插件",
+          "pageSize 上限",
+          "防全表扫描"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-J1-09",
+      "set": "P",
+      "category": "comparison",
+      "question": "`REQUIRED`、`REQUIRES_NEW`、`NESTED` 三种事务传播行为有什么区别？分别适合什么场景？",
+      "course_id": 1,
+      "source_section": "#5.2",
+      "expected": {
+        "document_title": "Java 后端实战：Spring Boot 3 与微服务 · 知识库讲义",
+        "chunk_keywords": [
+          "REQUIRED",
+          "REQUIRES_NEW",
+          "NESTED"
+        ],
+        "answer_keywords": [
+          "加入当前事务",
+          "独立事务",
+          "保存点"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-J1-10",
+      "set": "P",
+      "category": "troubleshooting",
+      "question": "在事务中调用远程接口或模型服务有什么风险？应该如何调整代码结构？",
+      "course_id": 1,
+      "source_section": "#5.3、#6.2",
+      "expected": {
+        "document_title": "Java 后端实战：Spring Boot 3 与微服务 · 知识库讲义",
+        "chunk_keywords": [
+          "远程调用",
+          "事务",
+          "outbox"
+        ],
+        "answer_keywords": [
+          "长事务持锁",
+          "事务外调用",
+          "最终一致"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-J1-11",
+      "set": "P",
+      "category": "mechanism",
+      "question": "微服务拆分应遵循什么边界原则？服务间同步调用如何做超时、熔断与幂等设计？",
+      "course_id": 1,
+      "source_section": "#6.1、#6.2",
+      "expected": {
+        "document_title": "Java 后端实战：Spring Boot 3 与微服务 · 知识库讲义",
+        "chunk_keywords": [
+          "Bounded Context",
+          "熔断",
+          "幂等"
+        ],
+        "answer_keywords": [
+          "业务边界",
+          "数据所有权",
+          "超时熔断",
+          "traceId"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-D2-01",
+      "set": "P",
+      "category": "concept",
+      "question": "如何分析嵌套循环代码的时间复杂度？常见复杂度阶从低到高如何排列？",
+      "course_id": 2,
+      "source_section": "#1.1、#1.2",
+      "expected": {
+        "document_title": "数据结构与算法（校招强化） · 知识库讲义",
+        "chunk_keywords": [
+          "大 O",
+          "嵌套循环",
+          "均摊复杂度"
+        ],
+        "answer_keywords": [
+          "O(1)",
+          "O(log n)",
+          "O(n log n)",
+          "O(n²)"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-D2-02",
+      "set": "P",
+      "category": "steps",
+      "question": "双指针和滑动窗口分别适合解决什么类型的问题？滑动窗口如何维护窗口内状态？",
+      "course_id": 2,
+      "source_section": "#1.3",
+      "expected": {
+        "document_title": "数据结构与算法（校招强化） · 知识库讲义",
+        "chunk_keywords": [
+          "双指针",
+          "滑动窗口",
+          "前缀和"
+        ],
+        "answer_keywords": [
+          "有序数组",
+          "连续子数组",
+          "扩张-收缩"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-D2-03",
+      "set": "P",
+      "category": "steps",
+      "question": "二分查找的边界应该如何写，才能避免死循环和 off-by-one 错误？",
+      "course_id": 2,
+      "source_section": "#1.3",
+      "expected": {
+        "document_title": "数据结构与算法（校招强化） · 知识库讲义",
+        "chunk_keywords": [
+          "二分查找",
+          "left = mid + 1",
+          "lower_bound"
+        ],
+        "answer_keywords": [
+          "有序",
+          "区间定义",
+          "边界更新"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-D2-04",
+      "set": "P",
+      "category": "comparison",
+      "question": "数组和链表在随机访问、插入删除、内存与缓存友好性上有什么区别？",
+      "course_id": 2,
+      "source_section": "#2.1",
+      "expected": {
+        "document_title": "数据结构与算法（校招强化） · 知识库讲义",
+        "chunk_keywords": [
+          "数组",
+          "链表",
+          "随机访问"
+        ],
+        "answer_keywords": [
+          "O(1) 随机访问",
+          "O(n) 插入删除",
+          "哑结点"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-D2-05",
+      "set": "P",
+      "category": "mechanism",
+      "question": "如何用快慢指针判断链表是否有环，并找到环的入口节点？",
+      "course_id": 2,
+      "source_section": "#2.1",
+      "expected": {
+        "document_title": "数据结构与算法（校招强化） · 知识库讲义",
+        "chunk_keywords": [
+          "快慢指针",
+          "Floyd 判圈",
+          "环入口"
+        ],
+        "answer_keywords": [
+          "相遇",
+          "同步前进",
+          "再次相遇"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-D2-06",
+      "set": "P",
+      "category": "mechanism",
+      "question": "单调栈为什么能在线性时间内求出\"下一个更大元素\"？请描述入栈出栈过程。",
+      "course_id": 2,
+      "source_section": "#2.2",
+      "expected": {
+        "document_title": "数据结构与算法（校招强化） · 知识库讲义",
+        "chunk_keywords": [
+          "单调栈",
+          "下一个更大/更小元素",
+          "进出栈一次"
+        ],
+        "answer_keywords": [
+          "O(n)",
+          "维护单调性",
+          "弹栈"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-D2-07",
+      "set": "P",
+      "category": "mechanism",
+      "question": "二叉树的层序遍历如何实现？如果需要按层处理，应该怎样改造队列循环？",
+      "course_id": 2,
+      "source_section": "#3.1",
+      "expected": {
+        "document_title": "数据结构与算法（校招强化） · 知识库讲义",
+        "chunk_keywords": [
+          "层序遍历",
+          "队列",
+          "当前层节点数"
+        ],
+        "answer_keywords": [
+          "BFS",
+          "按层处理",
+          "队列"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-D2-08",
+      "set": "P",
+      "category": "troubleshooting",
+      "question": "递归算法出现重复计算或栈溢出时，应该如何排查与优化？",
+      "course_id": 2,
+      "source_section": "#3.2",
+      "expected": {
+        "document_title": "数据结构与算法（校招强化） · 知识库讲义",
+        "chunk_keywords": [
+          "递归",
+          "记忆化",
+          "栈溢出"
+        ],
+        "answer_keywords": [
+          "记忆化缓存",
+          "递归深度",
+          "子问题重叠"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-D2-09",
+      "set": "P",
+      "category": "comparison",
+      "question": "快速排序、归并排序、堆排序在平均/最坏时间复杂度、空间复杂度和稳定性上有何差异？",
+      "course_id": 2,
+      "source_section": "#4.1",
+      "expected": {
+        "document_title": "数据结构与算法（校招强化） · 知识库讲义",
+        "chunk_keywords": [
+          "快速排序",
+          "归并排序",
+          "稳定性"
+        ],
+        "answer_keywords": [
+          "O(n log n)",
+          "O(n²)",
+          "稳定",
+          "原地"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-D2-10",
+      "set": "P",
+      "category": "mechanism",
+      "question": "Dijkstra 算法的适用条件和执行过程是什么？为什么不能处理负权边？",
+      "course_id": 2,
+      "source_section": "#5.3",
+      "expected": {
+        "document_title": "数据结构与算法（校招强化） · 知识库讲义",
+        "chunk_keywords": [
+          "Dijkstra",
+          "非负权",
+          "优先队列"
+        ],
+        "answer_keywords": [
+          "贪心选最近点",
+          "松弛",
+          "负权边失效"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-D2-11",
+      "set": "P",
+      "category": "steps",
+      "question": "动态规划解题的五步是什么？以 0-1 背包为例说明状态、转移和容量遍历方向。",
+      "course_id": 2,
+      "source_section": "#6.1、#6.2",
+      "expected": {
+        "document_title": "数据结构与算法（校招强化） · 知识库讲义",
+        "chunk_keywords": [
+          "动态规划",
+          "状态转移",
+          "0-1 背包",
+          "逆序"
+        ],
+        "answer_keywords": [
+          "状态定义",
+          "转移方程",
+          "初始化",
+          "逆序遍历"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-M3-01",
+      "set": "P",
+      "category": "comparison",
+      "question": "聚簇索引和二级索引有什么区别？什么是回表，如何避免回表？",
+      "course_id": 3,
+      "source_section": "#1.2",
+      "expected": {
+        "document_title": "MySQL 性能优化与索引设计 · 知识库讲义",
+        "chunk_keywords": [
+          "聚簇索引",
+          "二级索引",
+          "回表"
+        ],
+        "answer_keywords": [
+          "整行数据",
+          "主键值",
+          "覆盖索引"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-M3-02",
+      "set": "P",
+      "category": "mechanism",
+      "question": "联合索引的最左前缀原则如何工作？范围条件为什么会截断后续索引列？",
+      "course_id": 3,
+      "source_section": "#1.3",
+      "expected": {
+        "document_title": "MySQL 性能优化与索引设计 · 知识库讲义",
+        "chunk_keywords": [
+          "联合索引",
+          "最左前缀",
+          "范围条件"
+        ],
+        "answer_keywords": [
+          "最长前缀",
+          "索引定位",
+          "排序列"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-M3-03",
+      "set": "P",
+      "category": "troubleshooting",
+      "question": "索引失效有哪些常见场景？对索引列做函数运算为什么会导致失效？",
+      "course_id": 3,
+      "source_section": "#1.4",
+      "expected": {
+        "document_title": "MySQL 性能优化与索引设计 · 知识库讲义",
+        "chunk_keywords": [
+          "索引失效",
+          "隐式类型转换",
+          "前导通配"
+        ],
+        "answer_keywords": [
+          "函数运算",
+          "LIKE '%'",
+          "优化器成本"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-M3-04",
+      "set": "P",
+      "category": "steps",
+      "question": "如何用 `EXPLAIN` 判断一条 SQL 是否走了索引？主要看哪些列？",
+      "course_id": 3,
+      "source_section": "#2.1、#2.2",
+      "expected": {
+        "document_title": "MySQL 性能优化与索引设计 · 知识库讲义",
+        "chunk_keywords": [
+          "EXPLAIN",
+          "type",
+          "key",
+          "rows"
+        ],
+        "answer_keywords": [
+          "key",
+          "type",
+          "rows",
+          "Extra"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-M3-05",
+      "set": "P",
+      "category": "concept",
+      "question": "`EXPLAIN` 的 type 列有哪些常见取值？从优到劣如何排列，为什么应避免 ALL？",
+      "course_id": 3,
+      "source_section": "#2.2",
+      "expected": {
+        "document_title": "MySQL 性能优化与索引设计 · 知识库讲义",
+        "chunk_keywords": [
+          "type",
+          "ALL",
+          "range",
+          "ref"
+        ],
+        "answer_keywords": [
+          "const",
+          "eq_ref",
+          "全表扫描"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-M3-06",
+      "set": "P",
+      "category": "concept",
+      "question": "`Extra` 列中的 `Using index`、`Using filesort`、`Using temporary` 分别代表什么？",
+      "course_id": 3,
+      "source_section": "#2.3",
+      "expected": {
+        "document_title": "MySQL 性能优化与索引设计 · 知识库讲义",
+        "chunk_keywords": [
+          "Using index",
+          "Using filesort",
+          "Using temporary"
+        ],
+        "answer_keywords": [
+          "覆盖索引",
+          "额外排序",
+          "临时表"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-M3-07",
+      "set": "P",
+      "category": "troubleshooting",
+      "question": "深分页 `LIMIT 100000, 20` 为什么慢？有哪些改写或优化方案？",
+      "course_id": 3,
+      "source_section": "#3.3",
+      "expected": {
+        "document_title": "MySQL 性能优化与索引设计 · 知识库讲义",
+        "chunk_keywords": [
+          "深分页",
+          "延迟关联",
+          "游标分页"
+        ],
+        "answer_keywords": [
+          "扫描丢弃行",
+          "游标分页",
+          "延迟关联"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-M3-08",
+      "set": "P",
+      "category": "steps",
+      "question": "慢 SQL 的诊断与优化流程是什么？每一步应该产出什么信息？",
+      "course_id": 3,
+      "source_section": "#3.1、#3.2",
+      "expected": {
+        "document_title": "MySQL 性能优化与索引设计 · 知识库讲义",
+        "chunk_keywords": [
+          "慢查询日志",
+          "EXPLAIN ANALYZE",
+          "pt-query-digest"
+        ],
+        "answer_keywords": [
+          "定位 SQL",
+          "执行计划",
+          "验证回归"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-M3-09",
+      "set": "P",
+      "category": "concept",
+      "question": "InnoDB 的 MVCC 与 REPEATABLE READ 隔离级别是什么关系？普通读与锁定读有何不同？",
+      "course_id": 3,
+      "source_section": "#4.1",
+      "expected": {
+        "document_title": "MySQL 性能优化与索引设计 · 知识库讲义",
+        "chunk_keywords": [
+          "MVCC",
+          "REPEATABLE READ",
+          "快照"
+        ],
+        "answer_keywords": [
+          "一致性读",
+          "当前读",
+          "不可重复读"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-M3-10",
+      "set": "P",
+      "category": "troubleshooting",
+      "question": "InnoDB 的间隙锁和临键锁是什么？死锁如何排查与避免？",
+      "course_id": 3,
+      "source_section": "#4.2",
+      "expected": {
+        "document_title": "MySQL 性能优化与索引设计 · 知识库讲义",
+        "chunk_keywords": [
+          "间隙锁",
+          "临键锁",
+          "死锁"
+        ],
+        "answer_keywords": [
+          "Next-Key Lock",
+          "加锁顺序",
+          "INNODB STATUS"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-M3-11",
+      "set": "P",
+      "category": "comparison",
+      "question": "什么时候应该考虑分库分表？分片键如何选择，分片后会出现哪些新问题？",
+      "course_id": 3,
+      "source_section": "#5.1、#5.2、#5.3",
+      "expected": {
+        "document_title": "MySQL 性能优化与索引设计 · 知识库讲义",
+        "chunk_keywords": [
+          "分库分表",
+          "分片键",
+          "跨分片"
+        ],
+        "answer_keywords": [
+          "容量瓶颈",
+          "分片键",
+          "跨分片查询",
+          "全局 ID"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-R4-01",
+      "set": "P",
+      "category": "concept",
+      "question": "Redis 为什么快？单线程模型有什么优势，又会带来什么限制？",
+      "course_id": 4,
+      "source_section": "#1.1",
+      "expected": {
+        "document_title": "Redis 缓存架构与实战 · 知识库讲义",
+        "chunk_keywords": [
+          "单线程",
+          "IO 多路复用",
+          "内存存储"
+        ],
+        "answer_keywords": [
+          "内存",
+          "epoll",
+          "慢命令阻塞"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-R4-02",
+      "set": "P",
+      "category": "comparison",
+      "question": "Redis 常用数据类型分别适合什么业务场景？请举例说明。",
+      "course_id": 4,
+      "source_section": "#1.2",
+      "expected": {
+        "document_title": "Redis 缓存架构与实战 · 知识库讲义",
+        "chunk_keywords": [
+          "String",
+          "Hash",
+          "ZSet",
+          "排行榜"
+        ],
+        "answer_keywords": [
+          "缓存对象",
+          "计数器",
+          "排行榜",
+          "去重"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-R4-03",
+      "set": "P",
+      "category": "mechanism",
+      "question": "Redis 的 key 过期删除和内存淘汰策略是如何工作的？",
+      "course_id": 4,
+      "source_section": "#1.3",
+      "expected": {
+        "document_title": "Redis 缓存架构与实战 · 知识库讲义",
+        "chunk_keywords": [
+          "惰性删除",
+          "定期抽样",
+          "maxmemory-policy"
+        ],
+        "answer_keywords": [
+          "过期删除",
+          "内存淘汰",
+          "allkeys-lru"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-R4-04",
+      "set": "P",
+      "category": "comparison",
+      "question": "缓存穿透、缓存击穿和缓存雪崩有什么区别？各自的触发条件是什么？",
+      "course_id": 4,
+      "source_section": "#2.4、#2.1、#2.2、#2.3",
+      "expected": {
+        "document_title": "Redis 缓存架构与实战 · 知识库讲义",
+        "chunk_keywords": [
+          "缓存穿透",
+          "缓存击穿",
+          "缓存雪崩"
+        ],
+        "answer_keywords": [
+          "不存在的数据",
+          "热点 key 过期",
+          "大量 key 同时失效"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-R4-05",
+      "set": "P",
+      "category": "steps",
+      "question": "如何防止缓存穿透？空值缓存和布隆过滤器各有什么优缺点？",
+      "course_id": 4,
+      "source_section": "#2.1",
+      "expected": {
+        "document_title": "Redis 缓存架构与实战 · 知识库讲义",
+        "chunk_keywords": [
+          "空值缓存",
+          "布隆过滤器",
+          "参数校验"
+        ],
+        "answer_keywords": [
+          "短 TTL",
+          "误判",
+          "不存在的 key"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-R4-06",
+      "set": "P",
+      "category": "troubleshooting",
+      "question": "热点 key 过期瞬间大量请求同时回源数据库，应该如何处理？",
+      "course_id": 4,
+      "source_section": "#2.2",
+      "expected": {
+        "document_title": "Redis 缓存架构与实战 · 知识库讲义",
+        "chunk_keywords": [
+          "互斥重建",
+          "逻辑过期",
+          "预热"
+        ],
+        "answer_keywords": [
+          "分布式锁",
+          "旧值返回",
+          "异步刷新"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-R4-07",
+      "set": "P",
+      "category": "steps",
+      "question": "用 Redis 实现分布式锁时，加锁和释放锁的正确做法是什么？为什么释放锁要用 Lua？",
+      "course_id": 4,
+      "source_section": "#3.1、#3.2",
+      "expected": {
+        "document_title": "Redis 缓存架构与实战 · 知识库讲义",
+        "chunk_keywords": [
+          "SET",
+          "NX PX",
+          "Lua",
+          "误删"
+        ],
+        "answer_keywords": [
+          "唯一标识",
+          "原子性",
+          "finally 释放"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-R4-08",
+      "set": "P",
+      "category": "troubleshooting",
+      "question": "分布式锁可能出现误删、超时失效或主从切换丢锁，分别如何规避？",
+      "course_id": 4,
+      "source_section": "#3.2、#3.3",
+      "expected": {
+        "document_title": "Redis 缓存架构与实战 · 知识库讲义",
+        "chunk_keywords": [
+          "误删",
+          "续期",
+          "主从切换"
+        ],
+        "answer_keywords": [
+          "Lua 校验",
+          "看门狗",
+          "数据库兜底"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-R4-09",
+      "set": "P",
+      "category": "comparison",
+      "question": "\"先更新数据库再删缓存\"和\"先删缓存再更新数据库\"各有什么问题？如何降低不一致？",
+      "course_id": 4,
+      "source_section": "#4.2",
+      "expected": {
+        "document_title": "Redis 缓存架构与实战 · 知识库讲义",
+        "chunk_keywords": [
+          "先更新数据库",
+          "延迟双删",
+          "binlog"
+        ],
+        "answer_keywords": [
+          "回填旧值",
+          "最终一致",
+          "TTL 兜底"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-R4-10",
+      "set": "P",
+      "category": "concept",
+      "question": "RDB 与 AOF 持久化有什么区别？应该如何选择 fsync 策略？",
+      "course_id": 4,
+      "source_section": "#5.1",
+      "expected": {
+        "document_title": "Redis 缓存架构与实战 · 知识库讲义",
+        "chunk_keywords": [
+          "RDB",
+          "AOF",
+          "appendfsync"
+        ],
+        "answer_keywords": [
+          "快照",
+          "命令日志",
+          "数据丢失窗口"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-R4-11",
+      "set": "P",
+      "category": "concept",
+      "question": "主从复制、Sentinel 和 Redis Cluster 分别解决什么问题？Cluster 有哪些使用限制？",
+      "course_id": 4,
+      "source_section": "#5.2",
+      "expected": {
+        "document_title": "Redis 缓存架构与实战 · 知识库讲义",
+        "chunk_keywords": [
+          "主从复制",
+          "Sentinel",
+          "Cluster",
+          "哈希槽"
+        ],
+        "answer_keywords": [
+          "读写分离",
+          "故障切换",
+          "跨槽限制"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-A5-01",
+      "set": "P",
+      "category": "comparison",
+      "question": "RAG 与微调相比有什么优缺点？什么场景更适合用 RAG？",
+      "course_id": 5,
+      "source_section": "#1.1",
+      "expected": {
+        "document_title": "AI 应用开发：RAG 与向量检索 · 知识库讲义",
+        "chunk_keywords": [
+          "RAG",
+          "微调",
+          "知识截止"
+        ],
+        "answer_keywords": [
+          "外部知识库",
+          "可追溯",
+          "更新成本低"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-A5-02",
+      "set": "P",
+      "category": "mechanism",
+      "question": "RAG 的离线入库链路包含哪些步骤？文档更新时如何避免新内容未就绪就删除旧数据？",
+      "course_id": 5,
+      "source_section": "#1.2",
+      "expected": {
+        "document_title": "AI 应用开发：RAG 与向量检索 · 知识库讲义",
+        "chunk_keywords": [
+          "离线入库",
+          "embedding",
+          "SUPERSEDED"
+        ],
+        "answer_keywords": [
+          "解析",
+          "切分",
+          "向量化",
+          "版本状态"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-A5-03",
+      "set": "P",
+      "category": "mechanism",
+      "question": "RAG 在线答疑链路的完整步骤是什么？每一步分别产出什么？",
+      "course_id": 5,
+      "source_section": "#1.3",
+      "expected": {
+        "document_title": "AI 应用开发：RAG 与向量检索 · 知识库讲义",
+        "chunk_keywords": [
+          "在线链路",
+          "Top-K",
+          "prompt",
+          "引用"
+        ],
+        "answer_keywords": [
+          "embedding",
+          "检索",
+          "prompt 组装",
+          "citations"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-A5-04",
+      "set": "P",
+      "category": "concept",
+      "question": "文档切分为什么要优先按段落/句子边界？chunk size 和 overlap 如何影响检索？",
+      "course_id": 5,
+      "source_section": "#2.1",
+      "expected": {
+        "document_title": "AI 应用开发：RAG 与向量检索 · 知识库讲义",
+        "chunk_keywords": [
+          "切分",
+          "chunk",
+          "overlap",
+          "段落边界"
+        ],
+        "answer_keywords": [
+          "语义单元",
+          "粒度",
+          "边界回退"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-A5-05",
+      "set": "P",
+      "category": "troubleshooting",
+      "question": "为什么要把文档标题回填进 chunk 文本？不这样做可能会出什么问题？",
+      "course_id": 5,
+      "source_section": "#2.1",
+      "expected": {
+        "document_title": "AI 应用开发：RAG 与向量检索 · 知识库讲义",
+        "chunk_keywords": [
+          "标题回填",
+          "chunk 文本",
+          "小节主题"
+        ],
+        "answer_keywords": [
+          "标题丢失",
+          "上下文",
+          "答案跑偏"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-A5-06",
+      "set": "P",
+      "category": "concept",
+      "question": "入库与查询的 embedding 为什么必须使用同一模型和维度？距离度量如何选择？",
+      "course_id": 5,
+      "source_section": "#2.2、#3.1",
+      "expected": {
+        "document_title": "AI 应用开发：RAG 与向量检索 · 知识库讲义",
+        "chunk_keywords": [
+          "embedding",
+          "1024",
+          "余弦距离",
+          "<=>"
+        ],
+        "answer_keywords": [
+          "同一模型",
+          "向量空间",
+          "余弦相似度"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-A5-07",
+      "set": "P",
+      "category": "concept",
+      "question": "文档入库为什么需要幂等和版本管理？内容哈希在其中起什么作用？",
+      "course_id": 5,
+      "source_section": "#2.3",
+      "expected": {
+        "document_title": "AI 应用开发：RAG 与向量检索 · 知识库讲义",
+        "chunk_keywords": [
+          "幂等",
+          "内容哈希",
+          "SUPERSEDED"
+        ],
+        "answer_keywords": [
+          "重复入库",
+          "版本递增",
+          "ACTIVE"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-A5-08",
+      "set": "P",
+      "category": "steps",
+      "question": "在 pgvector 中如何创建向量索引并做带课程过滤的 topK 检索？",
+      "course_id": 5,
+      "source_section": "#3.2、#3.3",
+      "expected": {
+        "document_title": "AI 应用开发：RAG 与向量检索 · 知识库讲义",
+        "chunk_keywords": [
+          "pgvector",
+          "HNSW",
+          "vector_cosine_ops",
+          "ORDER BY"
+        ],
+        "answer_keywords": [
+          "vector(1024)",
+          "LIMIT 5",
+          "course_id` 过滤"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-A5-09",
+      "set": "P",
+      "category": "comparison",
+      "question": "HNSW 和 IVFFlat 索引有什么区别？`hnsw.ef_search` 参数影响什么？",
+      "course_id": 5,
+      "source_section": "#3.2",
+      "expected": {
+        "document_title": "AI 应用开发：RAG 与向量检索 · 知识库讲义",
+        "chunk_keywords": [
+          "HNSW",
+          "IVFFlat",
+          "ef_search",
+          "召回"
+        ],
+        "answer_keywords": [
+          "查询快",
+          "召回率",
+          "延迟"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-A5-10",
+      "set": "P",
+      "category": "mechanism",
+      "question": "什么情况下应该走低置信兜底？FAQ 与\"未找到\"如何分层，兜底结果为什么不能带 citations？",
+      "course_id": 5,
+      "source_section": "#4.2、#4.4",
+      "expected": {
+        "document_title": "AI 应用开发：RAG 与向量检索 · 知识库讲义",
+        "chunk_keywords": [
+          "低置信",
+          "FAQ",
+          "未找到可靠内容",
+          "fallbackType"
+        ],
+        "answer_keywords": [
+          "阈值",
+          "课程级优先",
+          "不编造"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-A5-11",
+      "set": "P",
+      "category": "troubleshooting",
+      "question": "RAG 评测中引用命中率低、召回不到正确片段，应该从哪些方面排查？",
+      "course_id": 5,
+      "source_section": "#5.1、#5.2",
+      "expected": {
+        "document_title": "AI 应用开发：RAG 与向量检索 · 知识库讲义",
+        "chunk_keywords": [
+          "引用命中率",
+          "召回",
+          "切分",
+          "topK"
+        ],
+        "answer_keywords": [
+          "评测集",
+          "切分粒度",
+          "相似度分布",
+          "过滤条件"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-V6-01",
+      "set": "P",
+      "category": "concept",
+      "question": "Vue 3 中 `ref` 和 `reactive` 有什么区别？分别适合什么类型的数据？",
+      "course_id": 6,
+      "source_section": "#1.2",
+      "expected": {
+        "document_title": "Web 前端入门：Vue 3 + TypeScript · 知识库讲义",
+        "chunk_keywords": [
+          "ref",
+          "reactive",
+          "Proxy",
+          ".value"
+        ],
+        "answer_keywords": [
+          "基本类型",
+          "对象代理",
+          "自动解包"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-V6-02",
+      "set": "P",
+      "category": "troubleshooting",
+      "question": "直接解构 `reactive` 对象后视图不再更新，原因是什么？如何修复？",
+      "course_id": 6,
+      "source_section": "#1.2",
+      "expected": {
+        "document_title": "Web 前端入门：Vue 3 + TypeScript · 知识库讲义",
+        "chunk_keywords": [
+          "解构",
+          "toRefs",
+          "丢失响应性"
+        ],
+        "answer_keywords": [
+          "普通值",
+          "toRefs",
+          "保持引用"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-V6-03",
+      "set": "P",
+      "category": "concept",
+      "question": "`computed` 与 `watch` 的使用场景有什么不同？为什么 computed 里不应做异步请求？",
+      "course_id": 6,
+      "source_section": "#1.3",
+      "expected": {
+        "document_title": "Web 前端入门：Vue 3 + TypeScript · 知识库讲义",
+        "chunk_keywords": [
+          "computed",
+          "watch",
+          "缓存"
+        ],
+        "answer_keywords": [
+          "派生状态",
+          "副作用",
+          "纯函数"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-V6-04",
+      "set": "P",
+      "category": "steps",
+      "question": "父组件向子组件传值、子组件向父组件通知事件时，如何用 TypeScript 声明 props 和 emits？",
+      "course_id": 6,
+      "source_section": "#2.1、#4.2",
+      "expected": {
+        "document_title": "Web 前端入门：Vue 3 + TypeScript · 知识库讲义",
+        "chunk_keywords": [
+          "defineProps",
+          "defineEmits",
+          "withDefaults"
+        ],
+        "answer_keywords": [
+          "props 只读",
+          "emit 事件",
+          "类型校验"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-V6-05",
+      "set": "P",
+      "category": "concept",
+      "question": "Vue Router 的导航守卫有哪些？如何用全局守卫实现登录鉴权？",
+      "course_id": 6,
+      "source_section": "#2.2",
+      "expected": {
+        "document_title": "Web 前端入门：Vue 3 + TypeScript · 知识库讲义",
+        "chunk_keywords": [
+          "导航守卫",
+          "beforeEach",
+          "next()"
+        ],
+        "answer_keywords": [
+          "登录态",
+          "路由跳转",
+          "403"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-V6-06",
+      "set": "P",
+      "category": "comparison",
+      "question": "Pinia 与 Vuex 有什么区别？什么状态适合放进 Pinia，什么状态不适合？",
+      "course_id": 6,
+      "source_section": "#3.1",
+      "expected": {
+        "document_title": "Web 前端入门：Vue 3 + TypeScript · 知识库讲义",
+        "chunk_keywords": [
+          "Pinia",
+          "Vuex",
+          "mutations",
+          "store"
+        ],
+        "answer_keywords": [
+          "跨组件共享",
+          "无 mutations",
+          "本地状态"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-V6-07",
+      "set": "P",
+      "category": "troubleshooting",
+      "question": "从 Pinia store 解构 state 后失去响应性，应该如何解决？",
+      "course_id": 6,
+      "source_section": "#3.2",
+      "expected": {
+        "document_title": "Web 前端入门：Vue 3 + TypeScript · 知识库讲义",
+        "chunk_keywords": [
+          "storeToRefs",
+          "解构",
+          "响应性"
+        ],
+        "answer_keywords": [
+          "storeToRefs",
+          "computed",
+          "actions"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-V6-08",
+      "set": "P",
+      "category": "concept",
+      "question": "TypeScript 中如何为后端接口响应和 Axios 请求定义类型？需要注意哪些陷阱？",
+      "course_id": 6,
+      "source_section": "#4.3",
+      "expected": {
+        "document_title": "Web 前端入门：Vue 3 + TypeScript · 知识库讲义",
+        "chunk_keywords": [
+          "ApiResponse",
+          "泛型",
+          "DTO"
+        ],
+        "answer_keywords": [
+          "interface",
+          "泛型",
+          "unknown",
+          "any"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-V6-09",
+      "set": "P",
+      "category": "steps",
+      "question": "Axios 拦截器如何统一注入 token、处理业务错误码和 401？",
+      "course_id": 6,
+      "source_section": "#5.1",
+      "expected": {
+        "document_title": "Web 前端入门：Vue 3 + TypeScript · 知识库讲义",
+        "chunk_keywords": [
+          "Axios",
+          "拦截器",
+          "401",
+          "baseURL"
+        ],
+        "answer_keywords": [
+          "token 注入",
+          "统一错误",
+          "重新登录"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-V6-10",
+      "set": "P",
+      "category": "mechanism",
+      "question": "开发环境如何解决前后端跨域问题？Vite 代理的原理是什么？",
+      "course_id": 6,
+      "source_section": "#5.2",
+      "expected": {
+        "document_title": "Web 前端入门：Vue 3 + TypeScript · 知识库讲义",
+        "chunk_keywords": [
+          "跨域",
+          "CORS",
+          "Vite",
+          "proxy"
+        ],
+        "answer_keywords": [
+          "同源策略",
+          "代理转发",
+          "预检请求"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-V6-11",
+      "set": "P",
+      "category": "troubleshooting",
+      "question": "前后端联调时出现 401、403、404、500，应如何逐步排查？",
+      "course_id": 6,
+      "source_section": "#5.3",
+      "expected": {
+        "document_title": "Web 前端入门：Vue 3 + TypeScript · 知识库讲义",
+        "chunk_keywords": [
+          "401",
+          "403",
+          "404",
+          "Network"
+        ],
+        "answer_keywords": [
+          "token",
+          "权限",
+          "代理配置",
+          "traceId"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-J1-12",
+      "set": "P",
+      "category": "concept",
+      "question": "Spring Boot 如何组织多环境配置？`@ConfigurationProperties` 相比散落的 `@Value` 有什么优势？",
+      "course_id": 1,
+      "source_section": "#1.2",
+      "expected": {
+        "document_title": "Java 后端实战：Spring Boot 3 与微服务 · 知识库讲义",
+        "chunk_keywords": [
+          "application-{profile}",
+          "spring.profiles.active",
+          "@ConfigurationProperties"
+        ],
+        "answer_keywords": [
+          "多环境",
+          "类型化绑定",
+          "环境变量"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-J1-13",
+      "set": "P",
+      "category": "troubleshooting",
+      "question": "MyBatis-Plus 中在循环里逐条调用 `selectById` 会带来什么问题？应该如何改写查询？",
+      "course_id": 1,
+      "source_section": "#4.2",
+      "expected": {
+        "document_title": "Java 后端实战：Spring Boot 3 与微服务 · 知识库讲义",
+        "chunk_keywords": [
+          "N+1",
+          "selectBatchIds",
+          "循环中逐条调用"
+        ],
+        "answer_keywords": [
+          "N+1",
+          "selectBatchIds",
+          "IN 查询"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-D2-12",
+      "set": "P",
+      "category": "concept",
+      "question": "哈希表的平均复杂度为什么是 O(1)？最坏情况会在什么条件下退化为 O(n)？",
+      "course_id": 2,
+      "source_section": "#2.3",
+      "expected": {
+        "document_title": "数据结构与算法（校招强化） · 知识库讲义",
+        "chunk_keywords": [
+          "哈希表",
+          "最坏 O(n)",
+          "大量冲突"
+        ],
+        "answer_keywords": [
+          "哈希冲突",
+          "O(1)",
+          "红黑树"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-M3-12",
+      "set": "P",
+      "category": "troubleshooting",
+      "question": "EXPLAIN 预估的行数与实际执行差很多时说明什么？如何借助 EXPLAIN ANALYZE 与统计信息排查？",
+      "course_id": 3,
+      "source_section": "#2.4",
+      "expected": {
+        "document_title": "MySQL 性能优化与索引设计 · 知识库讲义",
+        "chunk_keywords": [
+          "EXPLAIN ANALYZE",
+          "真实行数",
+          "统计信息"
+        ],
+        "answer_keywords": [
+          "统计信息",
+          "ANALYZE TABLE",
+          "预估"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-R4-12",
+      "set": "P",
+      "category": "comparison",
+      "question": "Cache-Aside、Read-Through、Write-Through、Write-Behind 四种缓存模式有什么区别？分别适合什么场景？",
+      "course_id": 4,
+      "source_section": "#4.1",
+      "expected": {
+        "document_title": "Redis 缓存架构与实战 · 知识库讲义",
+        "chunk_keywords": [
+          "Cache-Aside",
+          "Read-Through",
+          "Write-Through",
+          "Write-Behind"
+        ],
+        "answer_keywords": [
+          "旁路缓存",
+          "读穿",
+          "写穿",
+          "写回"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-A5-12",
+      "set": "P",
+      "category": "mechanism",
+      "question": "RAG 中相似度阈值设得过高或过低分别会带来什么问题？应该如何确定合适的阈值？",
+      "course_id": 5,
+      "source_section": "#4.3",
+      "expected": {
+        "document_title": "AI 应用开发：RAG 与向量检索 · 知识库讲义",
+        "chunk_keywords": [
+          "相似度阈值",
+          "阈值过低",
+          "评测集"
+        ],
+        "answer_keywords": [
+          "阈值过低",
+          "拒答",
+          "评测集"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-A5-13",
+      "set": "P",
+      "category": "steps",
+      "question": "在 pgvector 中做带课程范围过滤的相似度 topK 检索，SQL 的关键写法与注意点是什么？",
+      "course_id": 5,
+      "source_section": "#3.3",
+      "expected": {
+        "document_title": "AI 应用开发：RAG 与向量检索 · 知识库讲义",
+        "chunk_keywords": [
+          "ORDER BY embedding <=>",
+          "LIMIT 5",
+          "course_id = ANY"
+        ],
+        "answer_keywords": [
+          "<=>",
+          "ORDER BY",
+          "LIMIT",
+          "课程范围"
+        ],
+        "citations_required": true
+      }
+    },
+    {
+      "id": "P-V6-12",
+      "set": "P",
+      "category": "concept",
+      "question": "Vue 3 的组合式函数（composable）是什么？它相比 Vue 2 的 mixin 解决了哪些问题？",
+      "course_id": 6,
+      "source_section": "#1.4",
+      "expected": {
+        "document_title": "Web 前端入门：Vue 3 + TypeScript · 知识库讲义",
+        "chunk_keywords": [
+          "组合式函数",
+          "composable",
+          "mixin"
+        ],
+        "answer_keywords": [
+          "useXxx",
+          "复用",
+          "mixin",
+          "命名冲突"
+        ],
+        "citations_required": true
+      }
+    }
+  ]
+}

@@ -8,6 +8,7 @@ import com.campuslearn.common.enums.Role;
 import com.campuslearn.common.error.ErrorCode;
 import com.campuslearn.common.exception.BizException;
 import com.campuslearn.common.security.UserPrincipal;
+import com.campuslearn.course.api.CourseBrief;
 import com.campuslearn.course.cache.CourseCache;
 import com.campuslearn.course.converter.CourseConverter;
 import com.campuslearn.course.dto.CourseListQuery;
@@ -93,6 +94,29 @@ class CourseQueryServiceTest {
                 .isInstanceOf(BizException.class)
                 .satisfies(ex -> assertThat(((BizException) ex).getErrorCode())
                         .isEqualTo(ErrorCode.PARAM_INVALID));
+    }
+
+    @Test
+    void hotCoursesShouldReturnOnShelfBriefsForAiFallback() {
+        Course first = course(CourseStatus.ON_SHELF, 10L);
+        first.setId(11L);
+        first.setTitle("热门课程 A");
+        first.setCoverUrl("https://cdn/a.png");
+        first.setStudentCount(300);
+        Course second = course(CourseStatus.ON_SHELF, 10L);
+        second.setId(12L);
+        second.setTitle("热门课程 B");
+        second.setStudentCount(200);
+        when(courseMapper.selectList(any())).thenReturn(List.of(first, second));
+
+        List<CourseBrief> hotCourses = courseQueryService.hotCourses(5);
+
+        assertThat(hotCourses).hasSize(2);
+        assertThat(hotCourses.get(0).courseId()).isEqualTo(11L);
+        assertThat(hotCourses.get(0).title()).isEqualTo("热门课程 A");
+        assertThat(hotCourses.get(0).coverUrl()).isEqualTo("https://cdn/a.png");
+        assertThat(hotCourses.get(1).courseId()).isEqualTo(12L);
+        verify(courseMapper).selectList(any());
     }
 
     @Test

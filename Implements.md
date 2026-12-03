@@ -1,9 +1,10 @@
-# CampusLearn AI 接口契约文档 v1.3.1（冻结候选版）
+# CampusLearn AI 接口契约文档 v1.4（冻结候选版）
 
 > 依据《CampusLearn_AI_PRD.md》与各阶段 Spec 生成。  
-> 本版定位：**可冻结的前后端联调与验收契约**。v1.1 补齐错误响应体、幂等冲突语义、内部签名算法、SSE 帧序列、限流响应头、RAG 异步终态、审计结构、向后兼容规则与契约测试要求；v1.2 新增学习模块（§19）；**v1.3 回填 M1.6（资料/角色/文件/预览文档）并增量 M1.8（教师学习管理：章节/课时、免费试看、视频、学生学习进度、销量统计）；v1.3.1 为 M1.8 G5 修复轮最小修订（视频直链裁剪、章节统计口径、videoUrl 校验、销量口径、webm/流式上传）**。  
-> 本文档以 OpenAPI 3.1 为字段单一事实源（`docs/openapi/v1.yaml`，v1.3.1），Markdown 负责业务语义、失败路径与红线映射。  
-> **v1.3.1 策略**：纯语义回填 + 安全默认修复，不删除/收窄已发布字段、枚举或错误码；路径集合不变（`OpenApiConsistencyTest` 双向校验保持绿）。修复内容见 §18 CHANGELOG 与 `docs/evidence/self-M1.8-fix.md`。
+> 本版定位：**可冻结的前后端联调与验收契约**。v1.1 补齐错误响应体、幂等冲突语义、内部签名算法、SSE 帧序列、限流响应头、RAG 异步终态、审计结构、向后兼容规则与契约测试要求；v1.2 新增学习模块（§19）；**v1.3 回填 M1.6（资料/角色/文件/预览文档）并增量 M1.8（教师学习管理：章节/课时、免费试看、视频、学生学习进度、销量统计）；v1.3.1 为 M1.8 G5 修复轮最小修订（视频直链裁剪、章节统计口径、videoUrl 校验、销量口径、webm/流式上传）；v1.4 为 M2 AI 答疑内部接口增量（§11.4–§11.9）并标注 §6/§8/§9 的 M2 实现状态**。  
+> 本文档以 OpenAPI 3.1 为字段单一事实源（`docs/openapi/v1.yaml`，**当前 v1.3.1**），Markdown 负责业务语义、失败路径与红线映射。  
+> **v1.3.1 策略**：纯语义回填 + 安全默认修复，不删除/收窄已发布字段、枚举或错误码；路径集合不变（`OpenApiConsistencyTest` 双向校验保持绿）。修复内容见 §18 CHANGELOG 与 `docs/evidence/self-M1.8-fix.md`。  
+> **v1.4 策略**：只增不删——仅新增**内部接口**（`/internal/v1/**`，不进入 OpenAPI、不暴露公网）与实现状态标注；**公网路径/字段/枚举/错误码集合不变，无 breaking change、未新增错误码**。OpenAPI v1.4.0 **已同步（T2.9 新增公网 `POST /api/v1/ai/chat`；内部接口仍不进入 OpenAPI）**。
 
 ---
 
@@ -14,13 +15,14 @@
 | 项      | 内容                                                    |
 | ------ | ----------------------------------------------------- |
 | 项目     | CampusLearn AI                                        |
-| 文档版本   | v1.3.1（冻结候选；v1.2 学习模块、v1.3 回填 M1.6 + 增量 M1.8、v1.3.1 M1.8 G5 修复轮语义修订） |
-| 生成日期   | 2026-12-02（v1.3.1 M1.8 修复轮修订）                                 |
+| 文档版本   | v1.4（冻结候选；v1.2 学习模块、v1.3 回填 M1.6 + 增量 M1.8、v1.3.1 M1.8 G5 修复轮语义修订、v1.4 M2 AI 答疑内部接口增量） |
+| 生成日期   | 2026-12-02（v1.4 M2 契约增量；同日含 v1.3.1 M1.8 修复轮修订） |
+| 本版说明   | v1.4 只增不删：新增 §11.4–§11.9 内部接口、§11.3 健康组件补充、§6/§8/§9 M2 实现状态标注；公网路径/字段/枚举/错误码不变；`docs/openapi/v1.yaml` v1.4.0（T2.9 新增公网 `POST /api/v1/ai/chat`；内部接口不进 OpenAPI） |
 | 架构基线   | 模块化单体 + 独立 `ai-service`（模式 B）                         |
-| 鉴权方式   | 会话 Token（Redis），`Authorization: Bearer <token>`       |
+| 鉴权方式   | 会话 Token（Redis），`Authorization: Bearer <token>`；内部接口 `X-Internal-*` 签名（§2） |
 | 字符集    | UTF-8，`Content-Type: application/json; charset=UTF-8` |
 | 金额单位   | 整数「分」（`*Cent`），禁止浮点                                   |
-| API 版本 | 路径 `/api/v1`；内部服务 `/internal/v1`                      |
+| API 版本 | 路径 `/api/v1`；内部服务 `/internal/v1`（仅业务单体，强制签名）                      |
 
 ### 0.2 变更策略
 
@@ -517,7 +519,11 @@ X-Internal-Caller: business-monolith
 
 ## 6. AI 答疑模块（FE-AI-CHAT）
 
+> **实现状态（M2，v1.4）**：§6.1 为 **P0，由 M2 实现（非流式）**；§6.2 会话历史、§6.3 流式 SSE 为 **P1（M2 不实现，D-M2-08）**。本版仅增加实现状态标注，**不改动已冻结的请求/响应字段、`fallbackType` 枚举与错误码语义**。答疑执行链路：业务单体（鉴权/限流/traceId/降级）→ 内部签名接口 §11.1 → ai-service（检索 → 引用 → 置信度 → 兜底，见 `docs/spec/M2-ai-chat.md` §8.2）。
+
 ### 6.1 课程答疑 `POST /api/v1/ai/chat`（AI-01~06，STUDENT+）
+
+> **实现状态（M2）**：**P0，由 M2 实现（非流式）**——请求/响应契约保持本节冻结内容；`stream=true` 仍走 §6.3（P1 未实现）。业务侧在事务外调用内部签名接口 §11.1，降级结构（`fallback=true` + `fallbackType`）不变。
 
 **请求**
 
@@ -551,9 +557,13 @@ X-Internal-Caller: business-monolith
 
 ### 6.2 会话历史 `GET /api/v1/ai/chat/sessions/{sessionId}/messages`（P1，本人）
 
+> **实现状态（M2）**：**P1，M2 不实现**（多轮会话历史持久化不在 M2 范围；契约保留待后续阶段）。
+
 分页消息列表，含 question/answer/citations/confidence/fallback。
 
 ### 6.3 流式答疑 `POST /api/v1/ai/chat/stream`（AI-07，P1，STUDENT+）
+
+> **实现状态（M2）**：**P1，M2 不实现**（AI-07；本版帧序列/心跳/超时契约保持冻结，供后续实现，T2.15）。
 
 `Content-Type: text/event-stream`。
 
@@ -647,7 +657,11 @@ data: {"confidence":0.82,"fallback":false,"traceId":"..."}
 
 ## 8. 知识库 / RAG 管理（FE-AI-RAG）
 
+> **实现状态（M2，v1.4）**：§8.1–§8.5 全部为 **P0，由 M2 实现**。**对外路径/请求/响应语义不变**；业务侧仅做鉴权、课程归属、文件类型与参数校验、任务编排、失败码脱敏，**实际执行经内部签名接口转发 ai-service**（§11.4–§11.7）。检索/删除/下架同步 SLO 保持 §17.4；内部接口边界见 §11 通用约定（内部成功统一 `200` + `data`，不改变本节对外 `202` 语义）。
+
 ### 8.1 文档入库 `POST /api/v1/admin/rag/ingest`（RAG-01，TEACHER/OPERATOR/ADMIN）
+
+> **M2 实现 → 内部映射（v1.4）**：P0 由 M2 实现；业务侧校验后**事务外**调用内部签名接口 **`POST /internal/v1/rag/ingest`（§11.4）**，ai-service 异步执行解析/切分/embedding/pgvector 写入；对外响应仍为 `202` + `ingestTaskId`，幂等/版本化语义与 §11.4 同源（`documentId + contentHash`）。对外 `fileType` 枚举保持本节冻结值（公网枚举如需扩展 PPTX，按 §0.3 只加值随 OpenAPI v1.4.0 同步；内部已支持 DOCX/PPTX，M2 Spec §5/D-M2-04）。
 
 **请求**
 
@@ -657,7 +671,7 @@ data: {"confidence":0.82,"fallback":false,"traceId":"..."}
 | documentName  | string  | 是   | ≤255                          |
 | fileUrl       | string  | 是   | 已上传文件 URL                     |
 | fileType      | string  | 是   | `PDF`/`MARKDOWN`/`DOCX`/`TXT` |
-| contentHash   | string  | 是   | `sha256:<hex>`                |
+| contentHash   | string  | 是   | 64 位小写 hex（sha256 原值，不带前缀） |
 | chunkStrategy | object  | 否   | `{size:800, overlap:100}`     |
 
 **响应 202**
@@ -682,17 +696,25 @@ data: {"confidence":0.82,"fallback":false,"traceId":"..."}
 
 ### 8.2 任务状态 `GET /api/v1/admin/rag/ingest/{taskId}`（TEACHER/OPERATOR/ADMIN）
 
+> **M2 实现 → 内部映射（v1.4）**：P0 由 M2 实现；业务侧转发内部 **`GET /internal/v1/rag/ingest/{taskId}`（§11.5）**；响应字段（status/failCode/retryable/chunkCount/version）与失败码脱敏口径不变。
+
 返回上表字段；失败 `failCode` 脱敏。
 
 ### 8.3 文档列表 `GET /api/v1/admin/rag/documents`（TEACHER/OPERATOR/ADMIN）
+
+> **M2 实现 → 内部映射（v1.4）**：P0 由 M2 实现；列表以**业务库课程文档元数据**为准，入库任务态按 taskId 经 §11.5 补齐；M2 不新增内部文档列表接口，不直连 ai-service PG（§11 边界）。
 
 **Query**：`courseId`、`status`、`page`、`pageSize`。
 
 ### 8.4 删除文档 `DELETE /api/v1/admin/rag/documents/{documentId}`（RAG-04）
 
+> **M2 实现 → 内部映射（v1.4）**：P0 由 M2 实现；业务侧软删业务文档后调用内部 **`DELETE /internal/v1/rag/documents/{documentId}`（§11.7.1）** 同步软删 + 删向量；检索侧 T+1min SLO 不变（§17.4）。
+
 软删 + 向量同步删除；**检索侧 SLO 见 17.4**。响应：`{ "documentId": 90001, "deleted": true }`。
 
 ### 8.5 检索调试 `POST /api/v1/admin/rag/search`（RAG-02，OPERATOR/ADMIN）
+
+> **M2 实现 → 内部映射（v1.4）**：P0 由 M2 实现；业务侧转发内部 **`POST /internal/v1/rag/search`（§11.6）**，`topK`/`efSearch` 语义不变，`onShelfOnly` 过滤回显口径不变（内部默认 `true`）；仅 OPERATOR/ADMIN 可调用。
 
 **请求**：`courseId`、`query`（≤500）、`topK`（1–20，默认 5）、`efSearch`（可选，默认配置值）。
 
@@ -702,11 +724,17 @@ data: {"confidence":0.82,"fallback":false,"traceId":"..."}
 
 ## 9. FAQ 与 AI 质量台（FE-ADMIN）
 
+> **实现状态（M2，v1.4）**：§9.1/§9.2 质量台为 **P1**——M2 只做**数据准备**（低置信 `low_confidence_queries` 落库 + 关键指标埋点，见 `docs/spec/M2-ai-chat.md` §8.6），不实现对外质量台可视化；§9.3/§9.4 FAQ 的 **P0 子集**由 M2 实现（运营新增/改/删/查，低置信兜底使用），FAQ 数据存 ai-service，业务侧经内部签名接口 §11.8 转发。**路径/字段语义保持冻结**（本版仅加实现状态标注）。
+
 ### 9.1 低置信 query 列表 `GET /api/v1/admin/ai/quality/low-confidence`（ADMIN-02）
+
+> **实现状态（M2）**：**P1，M2 不实现对外列表**；M2 仅由 ai-service 低置信兜底路径落库（`docs/spec/M2-ai-chat.md` §6.5 `low_confidence_queries`），内部查询接口 §11.9.1 为 P1、字段对齐本节。
 
 **Query**：`page`、`pageSize`、`from`、`to`、`courseId`、`marked`（bool）。
 
 ### 9.2 降级/熔断统计 `GET /api/v1/admin/ai/quality/metrics`（ADMIN-02）
+
+> **实现状态（M2）**：**P1，M2 不实现对外统计查询**；M2 完成指标埋点（§12.2 命名冻结）与低置信数据准备，内部指标接口 §11.9.2 为 P1、字段与本节的响应字段同名同义。
 
 **Query**：`from`、`to`、`granularity`（`hour`/`day`）。
 
@@ -714,11 +742,15 @@ data: {"confidence":0.82,"fallback":false,"traceId":"..."}
 
 ### 9.3 FAQ 新增 `POST /api/v1/admin/ai/faq`（ADMIN-03，OPERATOR/ADMIN）
 
+> **实现状态（M2）**：**P0 子集，由 M2 实现**；业务侧鉴权/审计后转发内部 **`POST /internal/v1/faq`（§11.8.2）**，FAQ 数据存 ai-service PG（`faq_entries`），变更即时生效（低置信兜底读取同一数据源）。
+
 **请求**：`question`（≤500）、`answer`（≤2000）、`courseId`（可选）。
 
 **响应 201**：`faqId`。变更生效不需重启。
 
 ### 9.4 FAQ 查询/更新/删除（ADMIN-03）
+
+> **实现状态（M2）**：**P0 子集，由 M2 实现**；查询/更新/删除分别转发内部 FAQ 接口 §11.8.1/§11.8.3/§11.8.4；写操作审计仍由业务侧记录（§13，targetType=`FAQ`）。
 
 - `GET /api/v1/admin/ai/faq?courseId=&page=&pageSize=`
 - `PUT /api/v1/admin/ai/faq/{faqId}`
@@ -752,7 +784,20 @@ data: {"confidence":0.82,"fallback":false,"traceId":"..."}
 
 ## 11. 内部接口（业务单体 ↔ ai-service）
 
-> 前缀 `/internal/v1`；强制内部签名（第 2 节）；不暴露公网。
+> 前缀 `/internal/v1`；强制内部签名（第 2 节）；**只被业务单体调用，不暴露公网、不进入 OpenAPI**；成功响应包裹沿用 §1.2，错误体沿用 §1.3，错误码见 §14。
+>
+> **v1.4 增量（M2）**：新增 §11.4–§11.9（RAG 入库/任务状态/检索/删除与课程状态、FAQ、质量数据）；§11.1–§11.3 语义冻结不变，§11.3 仅**只加不删**地补充健康组件字段。业务语义与数据模型依据 `docs/spec/M2-ai-chat.md` v0.2（§7.2 内部接口、§8 关键机制）。
+>
+> **内部与公网边界**：公网 `/api/v1/**`（§6/§8/§9）由业务单体鉴权、限流、审计后转发；ai-service 不直接对外，且不连业务 MySQL（RED-03）。
+>
+> **通用约定（适用于 §11.1–§11.9）**
+>
+> - **成功响应**：HTTP `200` + §1.2 包裹；异步任务同样 `200` + `data.status=PROCESSING`（对外 §8.1 的 `202` 语义不变）。
+> - **签名头**：`X-Internal-Sign` / `X-Internal-Timestamp` / `X-Internal-Nonce` / `X-Internal-Caller: business-monolith`，算法与校验见 §2；失败 `401`（`2010`/`2011`）、`403`（`2012`），**禁止重试**。
+> - **traceId**：POST/PUT 请求体 `traceId` 必填，GET/DELETE 无 body 时 `X-Trace-Id` 头必填；响应 `traceId` 与请求一致；ai-service 日志 MDC 含 traceId，不打印用户 query 明文（`queryPreview` 截断 ≤200）。
+> - **超时**：业务→ai-service `connect 2s / read 5s`（`docs/spec/M2-ai-chat.md` §8.5 可配）；内部同步接口不执行解析/embedding 长任务，超阈值交异步任务与 §11.5 查询。
+> - **重试**：仅幂等 GET 与明确可重试的 `5xx`/`7003`；`1001`/`2010`/`2011`/`2012` 禁止重试。
+> - **幂等**：读接口天然幂等；写接口幂等键在各小节声明，重入不产生重复数据。
 
 ### 11.1 内部答疑 `POST /internal/v1/chat`
 
@@ -773,7 +818,324 @@ data: {"confidence":0.82,"fallback":false,"traceId":"..."}
 
 ### 11.3 内部健康 `GET /internal/v1/health`
 
-返回 `status`、`components`（dashscope、pgvector、redis）明细；供熔断探测。
+返回 `status`、`components`（dashscope、pgvector、redis）明细；供熔断探测。v1.4 **只加不删**地补充组件字段（不改变原有健康语义）：
+
+**响应 200 `data`**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| status | string | 整体状态枚举：`UP`/`DEGRADED`/`DOWN` |
+| components | object | 组件明细；键为组件名，值为 `{status}` 状态对象 |
+| components.dashscope.configured | boolean | 是否已配置 DashScope 凭据（`DASHSCOPE_API_KEY` 非空；**不返回密钥值**） |
+| components.dashscope.status | string | `UP`/`DEGRADED`/`DOWN`/`UNCONFIGURED`（未配置凭据时） |
+| components["postgres.pgvector"].status | string | PG + pgvector 可用性（入库/检索依赖）：`UP`/`DOWN` |
+| components.redis.status | string | Redis 可用性（低置信缓存/nonce 去重依赖）：`UP`/`DOWN` |
+| components.postgres | object | **v1.4 排障复合字段（只加不删）**：`{status, pgvector}`，与 `postgres.pgvector` 同源；客户端推荐使用 `postgres.pgvector` |
+| components.pgvector.status | string | **v1.4 兼容字段**：与 `postgres.pgvector` 同值（保留一个迭代周期，下线走 §0.2 废弃流程） |
+| traceId | string | 与请求一致 |
+
+**状态枚举**：`UP`/`DEGRADED`/`DOWN`/`UNCONFIGURED`；组件 `DOWN` 时整体 `status=DOWN`；仅 DashScope 不可用且检索/缓存正常时整体可 `DEGRADED`（答疑走兜底，不拖垮主站）。GET 无 body，签名按空 body 的 sha256 计算（§2.1）。
+
+### 11.4 文档入库（异步）`POST /internal/v1/rag/ingest`
+
+> **调用方/权限**：仅业务单体（INTERNAL，§2 签名）。**异步**：登记后立即返回，解析/切分/embedding/写 pgvector 由 ai-service 后台执行，终态经 §11.5 查询。对应公网 §8.1（对外仍 `202` + `ingestTaskId`，内部成功为 `200` + `data`）。
+
+**请求**
+
+| 字段 | 类型 | 必填 | 规则 |
+| --- | --- | --- | --- |
+| documentId | integer(long) | 是 | 业务侧课程文档 ID（`course_documents.document_id`），>0 |
+| fileId | integer(long) | 是 | 业务侧文件 ID（`files.id`），>0 |
+| courseId | integer(long) | 是 | 课程 ID（检索过滤维度），>0 |
+| title | string | 是 | 文档标题，1–255 |
+| sourceUrl | string | 是 | OSS HTTPS 公开直链，≤1024，仅 `http(s)://` |
+| contentHash | string | 是 | 64 位小写 hex（sha256 原值，不带前缀）；**幂等键** |
+| fileType | string | 是 | `PDF`/`MARKDOWN`/`DOCX`/`PPTX`/`TXT`（§17.5 白名单；DOCX/PPTX 走 Tika，D-M2-04） |
+| chunkStrategy | object | 否 | `{size, overlap}`：`size` 100–2000 默认 800；`overlap` 0–500 且 `< size` 默认 100 |
+| traceId | string | 是 | 全链路追踪 ID，≤64；同时要求 `X-Trace-Id` 头 |
+
+**响应 200 `data`**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| taskId | string | 入库任务 ID，≤40；同 `documentId+contentHash` 重复调用返回**原 taskId** |
+| status | string | `PROCESSING`/`SUCCESS`/`FAILED`（首次登记通常 `PROCESSING`；幂等重放返回原任务当前状态） |
+
+**幂等/版本化（RAG-01，AC-M2-03）**
+
+1. 同 `documentId + contentHash` 且该 hash 对应版本为 `ACTIVE` → 严格幂等回放：返回原 taskId，不重复登记/执行。
+2. 原任务 `FAILED` 且 `retryable=true` → 对原任务**原地重跑**（`taskId`/`version` 不变，`status` 回 `PROCESSING`，完成后重新落定）；`retryable=false` 保持终态，需人工处置。
+3. `contentHash` 变化 → 新任务：`version + 1`，新版本成功后才把旧 `ACTIVE` 置 `SUPERSEDED`（旧 chunk 保留供审计，检索只查 `ACTIVE`）；新版本成功前检索仍命中旧 ACTIVE 版本。
+4. **回退重新激活（T2.4 回填）**：同 `documentId + contentHash` 命中历史任务、但其版本已被 `SUPERSEDED`（内容回退 A→B→A）→ 仍返回原 taskId，并把该历史版本重新置 `ACTIVE`、当前 `ACTIVE` 版本置 `SUPERSEDED`；不新增 task/version/chunk、不重跑管道。
+5. 并发：同 hash 由部分唯一索引 `uk_ingest_tasks_document_hash` 收敛到同一任务；不同 hash 并发由 `pg_advisory_xact_lock(documentId)` 串行分配版本（自动 `version+1`），不把 `5001` 作为常规路径。
+6. **重启恢复（T2.4 回填）**：服务启动时把遗留 `PROCESSING` 任务标记为 `FAILED/TIMEOUT/retryable=true`（脱敏文案）；再次同 hash 登记按第 2 条原地重跑，单事务写保证无 half 文档。
+
+**错误**：`1001` 参数校验失败（缺字段/contentHash 格式/fileType 不支持/chunkStrategy 越界）；`3001` 资源不存在（同一 documentId 的入库记录已 `DELETED`，需业务侧先确认恢复/重建；或关联版本记录不存在）；`5001` 业务校验失败（罕见并发/状态冲突，可重试）；`2010`/`2011`/`2012` 内部签名失败（§2.3）。
+
+**幂等/异步/超时/traceId**：写接口，以 `documentId+contentHash` 为幂等键；**异步**不阻塞（业务侧 read 超时 5s）；响应 `traceId` 回传；`FAILED` 后由 `retryable` 决定是否重试。
+
+### 11.5 入库任务状态 `GET /internal/v1/rag/ingest/{taskId}`
+
+> **调用方/权限**：仅业务单体（INTERNAL，§2 签名）。只读、幂等；对应公网 §8.2。服务重启后遗留 `PROCESSING` 任务会按 §11.4 第 6 条标记为 `FAILED/TIMEOUT/retryable=true`。
+
+**Path**：`taskId`（string，≤40）。
+
+**响应 200 `data`**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| taskId | string | 任务 ID |
+| documentId | long | 业务侧文档 ID |
+| status | string | `PROCESSING`/`SUCCESS`/`FAILED` |
+| failCode | string/null | `FAILED` 时：`PARSE_FAILED`/`EMBEDDING_FAILED`/`TIMEOUT`/`STORAGE_FAILED`；非失败为 `null` |
+| retryable | boolean | `FAILED` 时是否可重试；`PROCESSING`/`SUCCESS` 为 `false` |
+| chunkCount | integer | `SUCCESS` 时写入，其余 `0` |
+| version | integer | 文档版本号（同 documentId 从 1 递增） |
+| updatedAt | string | ISO-8601 带偏移（§1.9） |
+
+**行为**：只读；任务 `FAILED` 后若被重试，`status` 回 `PROCESSING`，完成后重新落定 `failCode`/`chunkCount`；终态（SUCCESS 或 `retryable=false` 的 FAILED）不再变化。
+
+**错误**：`1001`（taskId 格式非法）；`3001`（taskId 不存在）；`2010`/`2011`/`2012` 内部签名失败。
+
+**幂等/异步/超时/traceId**：只读无副作用，可重试；异步任务状态在此汇聚；业务侧 read 5s；`X-Trace-Id` 头透传（GET 无 body）。
+
+### 11.6 检索调试 `POST /internal/v1/rag/search`
+
+> **调用方/权限**：仅业务单体（INTERNAL，§2 签名）。同步只读；对应公网 §8.5（仅 OPERATOR/ADMIN）。内部答疑主链路复用同一检索能力（见 `docs/spec/M2-ai-chat.md` §8.2），内部接口不对外暴露。
+
+**请求**
+
+| 字段 | 类型 | 必填 | 规则 |
+| --- | --- | --- | --- |
+| courseId | integer(long) | 是 | 指定课程检索范围，>0（强制课程过滤，禁止跨课程返回） |
+| query | string | 是 | 1–500 |
+| topK | integer | 否 | 1–20，默认 5（`app.ai.rag.top-k`） |
+| efSearch | integer | 否 | 1–1000，默认 40（`app.ai.rag.ef-search`；运行时 `SET hnsw.ef_search`） |
+| onShelfOnly | boolean | 否 | 默认 `true`；`true` 时过滤 `onShelf=false` 课程 chunk（§11.7.2 生效） |
+| traceId | string | 是 | 同时要求 `X-Trace-Id` 头 |
+
+**响应 200 `data`**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| chunks | array | Top-K，按 `similarity` 降序；无命中返回 `[]`（`code=0`） |
+| chunks[].chunkId | long | chunk ID |
+| chunks[].documentId | long | 业务侧文档 ID |
+| chunks[].courseId | long | 课程 ID |
+| chunks[].title | string | 文档标题 |
+| chunks[].chunkNo | integer | 文档内 chunk 序号（从 0 起） |
+| chunks[].content | string | chunk 原文（调试/引用组装用；生产答疑不整段回传前端） |
+| chunks[].similarity | number | 余弦相似度（0–1，保留 4 位小数） |
+
+**错误**：`1001` 参数校验失败；`7003` 检索依赖超时（pgvector embedding/检索），调用方按 `docs/spec/M2-ai-chat.md` §8.5 降级；`2010`/`2011`/`2012` 内部签名失败。
+
+**幂等/异步/超时/traceId**：只读幂等；同步，业务侧 `connect 2s / read 5s`；响应 `traceId` 回传。
+
+### 11.7 文档删除与课程上架状态同步
+
+#### 11.7.1 文档删除（软删 + 删向量）`DELETE /internal/v1/rag/documents/{documentId}`
+
+> **调用方/权限**：仅业务单体（INTERNAL，§2 签名）。对应公网 §8.4；检索侧 SLO T+1min（§17.4）。
+
+**Path**：`documentId`（long，>0）。无请求体（签名按空 body 的 sha256，§2.1）。
+
+**响应 200 `data`**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| documentId | long | 业务侧文档 ID |
+| deleted | boolean | 固定 `true`（幂等） |
+| deletedAt | string | ISO-8601 软删时间 |
+
+**行为**：`rag_documents.status=DELETED` + 删除/失效对应 chunk 向量；重复删除 → `200`（幂等，不重复报错）；`SUPERSEDED` 旧版本审计数据不清理。
+
+**错误**：`1001`；`7001` 存储/向量删除失败（可重试）；`2010`/`2011`/`2012` 内部签名失败。
+
+**幂等/异步/超时/traceId**：幂等写（重复调用同结果）；同步执行，业务侧 read 5s；`X-Trace-Id` 头透传（DELETE 无 body）。
+
+#### 11.7.2 课程上下架状态同步 `POST /internal/v1/rag/course-status`
+
+> **调用方/权限**：仅业务单体（INTERNAL，§2 签名）；业务侧在课程状态变更事务**提交后**调用（§4.5/§10.4）。检索过滤 **T+5min SLO**（§17.4）。
+
+**请求**
+
+| 字段 | 类型 | 必填 | 规则 |
+| --- | --- | --- | --- |
+| courseId | integer(long) | 是 | 课程 ID，>0 |
+| onShelf | boolean | 是 | `true` 上架 / `false` 下架；`false` 生效后检索不再返回该课程 chunk |
+| traceId | string | 是 | 同时要求 `X-Trace-Id` 头 |
+
+**响应 200 `data`**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| courseId | long | 课程 ID |
+| onShelf | boolean | 生效后的上架状态（回显生效值） |
+
+**行为**：ai-service 维护课程上架标记（PG/Redis，实现自定）；同状态重复调用幂等 `200`；重复/乱序调用**以最后一次为准（LWW）**；重新上架同样经本接口。课程下架后，§11.6 与答疑主链路检索均在 SLO 内过滤该课程。
+
+**错误**：`1001`；`2010`/`2011`/`2012` 内部签名失败。
+
+**幂等/异步/超时/traceId**：幂等写（同状态重复调用无副作用）；同步轻量更新，业务侧 read 5s；响应 `traceId` 回传。
+
+### 11.8 FAQ（低置信兜底查询 + 运营维护）
+
+> **调用方/权限**：仅业务单体（INTERNAL，§2 签名）。FAQ 数据存 ai-service PG（`faq_entries`，`docs/spec/M2-ai-chat.md` §6.4），低置信兜底直接读取同一数据源（M2 Spec §8.3 兜底矩阵）；公网入口见 §9.3/§9.4。**M2 P0 子集**。
+
+#### 11.8.1 FAQ 查询 `GET /internal/v1/faq`
+
+**Query**
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| courseId | integer(long) | 否 | 课程过滤：兜底模式=课程级→全局回退；运营模式=仅该课程 |
+| enabled | boolean | 否 | 仅运营模式生效；缺省=全部（兜底模式强制 `true`） |
+| page | integer | 否 | 运营分页模式入口（与 `pageSize` 同传，默认 1） |
+| pageSize | integer | 否 | 1–100，默认 10 |
+| limit | integer | 否 | 兜底模式返回条数 1–10，默认 5；传 `page` 时忽略 |
+
+**模式**
+
+- **兜底模式**（不传 `page`）：仅 `enabled=true`；`courseId` 缺省时只返回全局（`course_id IS NULL`）；传 `courseId` 时课程级优先，不足时回退全局；最多 `limit` 条；按 `id ASC`。
+- **运营模式**（传 `page`）：按传入条件过滤（可含禁用项/跨课程），**不回退全局**；按 `id DESC` 稳定分页，返回分页字段。
+
+**响应 200 `data`**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| faqs | array | FAQ 列表 |
+| faqs[].faqId | long | FAQ ID |
+| faqs[].question | string | ≤500 |
+| faqs[].answer | string | ≤2000 |
+| faqs[].courseId | long/null | `null`=全局 |
+| faqs[].enabled | boolean | 是否启用 |
+| faqs[].createdAt / faqs[].updatedAt | string | ISO-8601 |
+| page / pageSize / total / totalPages | integer | 仅运营模式返回 |
+
+**兜底规则**：课程级无记录 → 回退全局；全局也为空 → `faqs=[]`，业务侧返回"未找到可靠内容，建议联系教师"（M2 Spec §8.3）；低质量 query 的 Redis 短时缓存使用同一响应结构（M2 Spec §8.4）。
+
+**错误**：`1001`（courseId/limit/pageSize 非法）；`1002`（分页参数非法/深翻页，§1.5）；`2010`/`2011`/`2012` 内部签名失败。
+
+**幂等/异步/超时/traceId**：只读幂等；同步，read 5s；GET 无 body，`X-Trace-Id` 头必填。
+
+#### 11.8.2 新增 FAQ `POST /internal/v1/faq`
+
+> 公网转发自 §9.3；写操作审计由业务侧记录（§13，targetType=`FAQ`）。
+
+**请求**
+
+| 字段 | 类型 | 必填 | 规则 |
+| --- | --- | --- | --- |
+| question | string | 是 | 1–500 |
+| answer | string | 是 | 1–2000 |
+| courseId | integer(long) | 否 | 缺省/`null`=全局；有值须对应课程（业务侧校验） |
+| enabled | boolean | 否 | 默认 `true` |
+| traceId | string | 是 | 同时要求 `X-Trace-Id` 头 |
+
+**响应 200 `data`**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| faqId | long | 新增 FAQ ID |
+| enabled | boolean | 生效启用状态 |
+| updatedAt | string | ISO-8601 |
+
+（内部成功统一 `200`；对外 §9.3 仍为 `201`）
+
+**错误**：`1001`（question/answer 超长、courseId 非法）；`2010`/`2011`/`2012` 内部签名失败。
+
+**幂等/异步/超时/traceId**：非严格幂等（相同问答允许新增多份）；同步，read 5s；成功即时生效（低置信兜底下一次请求即用新数据）；`traceId` 回传。
+
+#### 11.8.3 更新 FAQ `PUT /internal/v1/faq/{faqId}`
+
+**Path**：`faqId`（long，>0）。
+
+**请求**（全量覆盖语义，`courseId` 可为 `null` 表示全局）
+
+| 字段 | 类型 | 必填 | 规则 |
+| --- | --- | --- | --- |
+| question | string | 是 | 1–500 |
+| answer | string | 是 | 1–2000 |
+| courseId | integer(long)/null | 是 | `null`=全局 |
+| enabled | boolean | 是 | 上下线开关 |
+| traceId | string | 是 | 同时要求 `X-Trace-Id` 头 |
+
+**响应 200 `data`**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| faqId | long | FAQ ID |
+| updatedAt | string | ISO-8601 |
+
+**错误**：`1001`；`3001`（faqId 不存在）；`2010`/`2011`/`2012` 内部签名失败。
+
+**幂等/异步/超时/traceId**：同值重复更新幂等 `200`；同步即时生效；read 5s；`traceId` 回传。
+
+#### 11.8.4 删除 FAQ `DELETE /internal/v1/faq/{faqId}`
+
+**Path**：`faqId`（long，>0）。无请求体。
+
+**响应 200 `data`**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| faqId | long | FAQ ID |
+| deleted | boolean | 固定 `true` |
+
+**行为**：物理删除（数据模型 `faq_entries` 无软删列）；重复删除/不存在 → `3001`，但**状态幂等**（不产生额外副作用，业务侧按"已删除"处理）。
+
+**错误**：`1001`；`3001`（faqId 不存在）；`2010`/`2011`/`2012` 内部签名失败。
+
+**幂等/异步/超时/traceId**：删除为状态幂等（重复调用不改变数据）；同步，read 5s；`X-Trace-Id` 头透传（DELETE 无 body）。
+
+### 11.9 质量数据（P1）
+
+> **P1**：M2 只完成**数据准备**（`low_confidence_queries` 落库 + 指标埋点，见 `docs/spec/M2-ai-chat.md` §6.5/§8.6），以下内部查询接口**不阻塞 M2 出口**（D-M2-08）；字段与公网 §9.1/§9.2 对齐，供后续质量台直接转发。仅业务单体（INTERNAL，§2 签名）。
+
+#### 11.9.1 低置信 query 列表 `GET /internal/v1/quality/low-confidence`（P1）
+
+**Query**：`page`（默认 1）、`pageSize`（默认 10，1–100）、`from`/`to`（ISO-8601）、`courseId`（可选）、`fallbackType`（可选，枚举同 §6.1）。
+
+**响应 200 `data`**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| records | array | 低置信记录，按 `id DESC` |
+| records[].id | long | 记录 ID |
+| records[].traceId | string | 全链路 ID |
+| records[].userId | long | 提问用户 ID（内部使用，不直接展示） |
+| records[].courseId | long/null | 课程 ID |
+| records[].queryHash | string | 64 位小写 hex（sha256 原值，不带前缀） |
+| records[].queryPreview | string | 脱敏/截断 ≤200 |
+| records[].topSimilarity | number | 0–1，保留 4 位小数 |
+| records[].fallbackType | string | 枚举同 §6.1（`NONE`/`FAQ`/`OLLAMA`/`HOT_COURSE`/`AI_BUSY`） |
+| records[].createdAt | string | ISO-8601 |
+| page / pageSize / total / totalPages | integer | 分页 |
+
+**对齐说明**：§9.1 的 `marked` 为 P1 业务侧人工标记字段（M2 数据模型不含，后续质量台阶段定义），不影响本接口字段；`queryPreview` 只返回脱敏截断值。
+
+**错误**：`1001`；`1002`；`2010`/`2011`/`2012` 内部签名失败。
+
+**幂等/异步/超时/traceId**：只读幂等；同步，read 5s；`X-Trace-Id` 头必填（GET 无 body）。
+
+#### 11.9.2 降级/熔断指标 `GET /internal/v1/quality/metrics`（P1）
+
+**Query**：`from`、`to`（必填，ISO-8601）、`granularity`（`hour`/`day`，默认 `day`）。
+
+**响应 200 `data`**（字段与 §9.2 同名同义）
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| chatTotal | integer | 答疑总次数 |
+| fallbackCount | integer | 兜底次数 |
+| noCitationCount | integer | 无引用降级次数 |
+| dashscopeFailureCount | integer | DashScope 失败次数 |
+| circuitOpenCount | integer | 熔断打开次数 |
+| p95LatencyMs | integer | 答疑 P95 时延（毫秒） |
+
+**错误**：`1001`；`2010`/`2011`/`2012` 内部签名失败。
+
+**幂等/异步/超时/traceId**：只读幂等；同步，read 5s；`X-Trace-Id` 头必填（GET 无 body）。
 
 ---
 
@@ -854,6 +1216,8 @@ data: {"confidence":0.82,"fallback":false,"traceId":"..."}
 | AI  | 7002 | 503  | AI 不可用（已降级）                     |
 | AI  | 7003 | 503  | 依赖服务超时（pgvector/DashScope）      |
 
+> **v1.4（M2）不新增错误码**（错误码只加不删）：内部接口 §11.4–§11.9 复用本表既有 `1001`/`1002`/`3001`/`5001`/`7001`/`7003` 与内部签名 `2010`/`2011`/`2012`；§17.3 既有枚举无新增值（§11.3 健康组件状态为内部接口内联枚举，不进 §17.3）。
+
 ---
 
 ## 15. 权限矩阵（摘要）
@@ -875,17 +1239,24 @@ data: {"confidence":0.82,"fallback":false,"traceId":"..."}
 | RAG 入库/检索      | -     | -       | ✅(本人课程) | ✅        | ✅     | -        |
 | FAQ/质量台        | -     | -       | -       | ✅        | ✅     | -        |
 | 用户/订单管理        | -     | -       | -       | -        | ✅     | -        |
-| 内部 chat/rerank | -     | -       | -       | -        | -     | ✅        |
+| 内部 chat/rerank/RAG/FAQ/质量数据（M2，§11） | -     | -       | -       | -        | -     | ✅        |
 
 ---
 
 ## 16. 契约测试要求
 
-- **单一事实源**：OpenAPI 3.1 文件入仓（`docs/openapi/v1.yaml`），CI 校验 Markdown 与 OpenAPI 一致（字段名、必填、枚举）。
+- **单一事实源**：OpenAPI 3.1 文件入仓（`docs/openapi/v1.yaml`），CI 校验 Markdown 与 OpenAPI 一致（字段名、必填、枚举）。**内部接口 `/internal/v1/**`（§11）不进入 OpenAPI**，字段以本文档 §11 为事实源；`docs/openapi/v1.yaml` 当前保持 v1.3.1，v1.4.0（补 M2 公网 §7.1 paths）待 T2.9 统一同步，内部接口不参与一致性校验。
 - **每个接口最少用例**：1 正常、1 参数错误（校验 errors[]）、1 权限错误（401/403）。
 - **重点接口额外用例**：下单幂等冲突（4001/4003）、支付回调重复（幂等）、AI 降级（7002 → fallback 响应）、内部签名失败（2010/2011）、SSE 正常帧序与 error 帧。
 - **学习模块额外用例（v1.2）**：进度重复/乱序上报幂等（只前进不后退）、并发完成只计一次、完成状态服务端推导且不可逆、未开通 3003、选课并发幂等、画像 outbox 重放不重复计数、进度上报限流 429/6001。
 - **M1.6/M1.8 回填用例（v1.3）**：资料/角色/密码修改（当前密码、唯一性、改密吊销会话）、预览文档试看权限、章节 CRUD/排序/软删除 `force`（有学习者未 force → 5001）、视频上传类型/大小/魔数、学生学习进度与销量统计的教师归属校验（越权 2002）。
+- **M2 内部接口用例（v1.4，见 §11）**：
+  - **内部签名（AC-M2-07）**：正确签名通过；错签/时间戳超窗 → `401/2010`；nonce 重放 → `401/2011`；caller 未授权 → `403/2012`；失败不重试。
+  - **ingest 幂等/版本（AC-M2-03）**：同 `documentId+contentHash` 二次调用返回同 `taskId`；hash 变化 → `version+1`、旧版 `SUPERSEDED`、检索仅命中新版；`FAILED` 任务 `failCode`/`retryable` 正确。
+  - **任务状态**：`PROCESSING → SUCCESS/FAILED` 终态；`GET /internal/v1/rag/ingest/{taskId}` 不存在 → `3001`；`chunkCount/version/updatedAt` 正确。
+  - **检索过滤（AC-M2-04）**：跨课程不可见；`onShelfOnly=true` 过滤下架课程；文档删除后 T+1min、课程下架后 T+5min 检索不可返回（§17.4）。
+  - **FAQ 兜底（AC-M2-02）**：课程级优先→全局回退；无 FAQ → "未找到可靠内容"；`low_confidence_queries` 落库（`traceId`/`queryHash`/`topSimilarity`/`fallbackType`）；同 query 短时重复命中 Redis 低置信缓存（AC-M2-06）。
+  - **业务降级（AC-M2-08）**：ai-service 关闭 → `/api/v1/ai/chat` 返回 `200` + fallback（`AI_BUSY`/热门课程），不抛 `5xx`；traceId 业务→内部接口→日志可串联。
 - **降级链路测试**：模拟 DashScope 超时 → 熔断计数增加 → 返回 `fallbackType=OLLAMA/FAQ` → traceId 可串联（AI-05 证据）。
 - **禁止 H2 冒充**：Testcontainers 真实 MySQL/PG/Redis；禁止 `-DskipTests`。
 
@@ -975,6 +1346,7 @@ Markdown 中字段表与 OpenAPI 对应；CI 做一致性校验，避免漂移�
 | v1.2 | 2026-12-01 | **新增学习模块（§19）**：选课/开通（幂等）、我的学习、学习详情、章节进度（唯一索引 + 服务端单调合并，天然幂等）、学习记录（eventId 去重）、完成状态（服务端推导、不可逆）、继续学习/教师概览（P1）；同步新增错误码 3003、学习枚举、权限矩阵行、进度限流、幂等语义、学习行为画像与推荐关系；OpenAPI 草案独立入仓（`learning-v1.2-draft.yaml`），实现阶段已合并进 `v1.yaml` 并删除草案 | 增量 |
 | v1.3 | 2026-12-02 | **回填 M1.6 + 增量 M1.8**：§3.5 资料/用户名/邮箱/密码修改、§3.7 角色变更、§4.6 课程预览文档与免费试看、§4.7 章节/课时管理（CRUD/排序/软删除 force）、§4.8 课程销售统计、§19.9 学生学习进度（教师端）、§19.10 学习全量文档；同步 §13 审计 action 清单、§15 权限矩阵（含 D-L-17 购买权限）、§16 测试要求、§17.3 枚举（FileBizType/EntitlementSource）、§17.5 文件上传实际口径；学习模块 OpenAPI 草案已合并入 `v1.yaml`（v1.3.0）并删除草案文件 | 回填 + 增量 |
 | v1.3.1 | 2026-12-02 | **M1.8 G5 修复轮语义修订（D-L-18～22）**：§4.2 服务端裁剪非试看章节 videoUrl（教师本人/管理员全量，已开通学生走 §19.4）；§4.7.2/§4.7.3 videoUrl ≤1024 + `http(s)` 校验；§4.7.4 排序去重/≤200/批量更新；§4.7.5 章节数统计口径（当前未删除章节，软删不误完成）；§4.8 销量口径（paid=当前 PAID，refunded=REFUNDED）；§17.5 WebM EBML 魔数 + 视频流式上传；§19.2 支付自动开通 REQUIRES_NEW 语义；§19.4 学习详情返回全量 videoUrl 且课程级统计按当前章节；§19.9 学生进度统计口径 + 非法 status 1001。路径/字段/枚举不变（OpenAPI v1.3.1） | 修复修订 |
+| v1.4 | 2026-12-02 | **M2 AI 答疑契约增量（内部接口）**：新增 §11.4 文档入库（异步、`documentId+contentHash` 严格幂等、version+1/旧版 SUPERSEDED）、§11.5 入库任务状态、§11.6 检索调试（topK/efSearch/onShelfOnly 过滤）、§11.7 文档删除/课程上下架状态同步（T+1min/T+5min SLO）、§11.8 FAQ（低置信兜底查询：课程级→全局 + 运营维护）、§11.9 质量数据（P1）；§11 新增内部接口通用约定（统一 `200`+§1.2 包裹、`X-Trace-Id`、超时/重试、内部与公网边界），§11.3 健康补充 `postgres.pgvector`/`redis`/`dashscope.configured` 组件字段（只加不删，保留 `pgvector` 兼容字段）；§6.1/§6.2/§6.3、§8.1–§8.5、§9.1–§9.4 增加 **M2 实现状态** 标注（§6.1 非流式 P0 实现、§6.2/§6.3 P1；§8.1–§8.5 P0 内部转发 ai-service；§9.1/§9.2 P1 数据准备、§9.3/§9.4 FAQ P0 子集）；§14 明确不新增错误码；§16 补 M2 内部接口契约测试；§20 原则补"内部接口全部签名"。**无 breaking change**：公网路径/字段/枚举/错误码集合不变；内部接口不进入 OpenAPI；`docs/openapi/v1.yaml` 同步 **v1.4.0**（T2.9 新增公网 `POST /api/v1/ai/chat`，非流式）；T2.4 回填「回退重新激活 / 重启恢复 / 并发自动版本」实现语义（无 breaking） | 增量（内部/公网 AI 答疑） |
 
 ---
 
@@ -1201,5 +1573,9 @@ Markdown 中字段表与 OpenAPI 对应；CI 做一致性校验，避免漂移�
 
 ## 20. 一句话冻结原则
 
-**业务闭环可用且不被 AI 拖垮；学习闭环可追溯、进度幂等、完成不可逆且不依赖 AI；AI 答疑有检索、有引用、有阈值、有兜底；每个失败路径都有确定响应、每个内部调用都有签名、每个异步任务都有终态、每个 breaking change 都有版本与公告。**
+**业务闭环可用且不被 AI 拖垮；学习闭环可追溯、进度幂等、完成不可逆且不依赖 AI；AI 答疑有检索、有引用、有阈值、有兜底，且内部接口全部签名（RAG/FAQ/质量数据仅业务单体可调、不暴露公网）；每个失败路径都有确定响应、每个内部调用都有签名、每个异步任务都有终态、每个 breaking change 都有版本与公告。**
+
+
+
+
 

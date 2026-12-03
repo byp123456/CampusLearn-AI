@@ -11,6 +11,7 @@ import com.campuslearn.common.security.CurrentUser;
 import com.campuslearn.common.tx.AfterCommitRunner;
 import com.campuslearn.common.security.UserPrincipal;
 import com.campuslearn.common.util.TagNormalizer;
+import com.campuslearn.course.api.CourseStatusChangedEvent;
 import com.campuslearn.course.cache.CourseCache;
 import com.campuslearn.course.domain.CourseStateMachine;
 import com.campuslearn.course.dto.CourseCreateRequest;
@@ -20,6 +21,7 @@ import com.campuslearn.course.entity.Course;
 import com.campuslearn.course.mapper.CourseMapper;
 import com.campuslearn.course.vo.CourseDetailVO;
 import org.springframework.stereotype.Service;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.LinkedHashMap;
@@ -38,13 +40,16 @@ public class CourseCommandService {
     private final CourseQueryService courseQueryService;
     private final CourseCache courseCache;
     private final AuditService auditService;
+    private final ApplicationEventPublisher eventPublisher;
 
     public CourseCommandService(CourseMapper courseMapper, CourseQueryService courseQueryService,
-                                CourseCache courseCache, AuditService auditService) {
+                                CourseCache courseCache, AuditService auditService,
+                                ApplicationEventPublisher eventPublisher) {
         this.courseMapper = courseMapper;
         this.courseQueryService = courseQueryService;
         this.courseCache = courseCache;
         this.auditService = auditService;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional
@@ -117,6 +122,9 @@ public class CourseCommandService {
         auditService.record(new AuditCommand(user.userId(), user.role().name(), "COURSE_STATUS", "COURSE",
                 String.valueOf(courseId), before, snapshot(course), true));
         AfterCommitRunner.run(() -> courseCache.evictDetail(courseId));
+        // M2 T2.11：上下架状态同步 ai-service（§11.7.2）。事件在事务内发布，ai 侧 AFTER_COMMIT 消费，
+        // 保证远程调用不在事务内（AGENTS §5.1），失败只 warn 不阻塞主业务。
+        eventPublisher.publishEvent(new CourseStatusChangedEvent(courseId, target == CourseStatus.ON_SHELF));
         return courseQueryService.detailFresh(courseId);
     }
 

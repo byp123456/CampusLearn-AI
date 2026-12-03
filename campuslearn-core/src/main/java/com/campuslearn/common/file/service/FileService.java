@@ -18,6 +18,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.time.LocalDate;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
@@ -124,6 +125,26 @@ public class FileService {
             throw new BizException(ErrorCode.RESOURCE_NOT_FOUND, "文件不存在");
         }
         return record;
+    }
+
+    /**
+     * 按公开 URL 反查文件元数据（M2 T2.11 RAG 入库：公网仅传 {@code fileUrl}，内部契约 §11.4 需 fileId）。
+     *
+     * <p>{@code files.url} 无唯一索引（同一文件可重复上传得到不同 key），按 {@code LIMIT 1} 取最新插入行；
+     * 调用方负责校验 bizType/上传人归属。
+     *
+     * @return 文件元数据；URL 为空或未找到返回 null
+     */
+    public FileRecord findByUrl(String url) {
+        if (url == null || url.isBlank()) {
+            return null;
+        }
+        List<FileRecord> records = fileRecordMapper.selectList(
+                new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<FileRecord>()
+                        .eq(FileRecord::getUrl, url.trim())
+                        .orderByDesc(FileRecord::getId)
+                        .last("LIMIT 1"));
+        return records.isEmpty() ? null : records.get(0);
     }
 
     private String normalizeBizType(String bizType) {

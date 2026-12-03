@@ -4,7 +4,7 @@ AI 增强的在线教育/校园服务平台。架构为**模块化单体 + 独�
 
 - 业务单体 `campuslearn-core`：用户 / 课程 / 订单 / 学习（模块间 Java 接口调用，逻辑隔离）
 - AI 服务 `ai-service`：答疑 RAG + 推荐重排（M2 文档/依赖已就绪，工程待 G1 审批后创建）
-- 当前状态：M0、M1、M1.5（前端）、M1.6（资料/角色/文件）、M1.7（学习模块）已发布；**M1.8 教师学习管理代码/前端/E2E 完成、待 G4/G5/G7 门禁**；**M2 AI 答疑 G1 已批准（2026-12-02，排期 A：先收尾 M1.8 门禁再开始编码）**，前置环境（PG18.7+pgvector0.8.7、DashScope Key、M2 依赖缓存）已就绪。
+- 当前状态：M0、M1、M1.5（前端）、M1.6（资料/角色/文件）、M1.7（学习模块）已发布；M1.8 教师学习管理 G4 r2 PASS / G5 r2 APPROVE / G6 门禁通过（G7 经用户 2026-12-02 指示跳过，发布审批延后追认）；**M2 AI 答疑编码完成（T2.0–T2.14，2026-12-03）**，真实评测 P 引用 100%（74/74）/ N 兜底 100%（26/26）/ E2E 5/5，ai-service **247 tests**、业务 **449 tests**、前端 **399 tests** 全绿；OpenAPI v1.4.0（45 路径/53 操作）；**待 G4/G5/G6/G7**，语料/FAQ 仍需人工抽检确认。
 
 ## 模块状态
 
@@ -15,7 +15,7 @@ AI 增强的在线教育/校园服务平台。架构为**模块化单体 + 独�
 | 订单 `order` | ✅ 已实现 | 下单幂等/支付回调/取消/退款/状态机/课程销量统计 |
 | 学习 `learning` | ✅ 已实现（M1.7） | 选课/开通、章节进度幂等、学习记录、完成状态、学习行为画像（outbox） |
 | 教师学习管理（M1.8） | 🚧 代码完成待门禁 | 章节 CRUD/排序/软删 `force`、试看/视频、学生学习进度、销量/学习人数 |
-| AI 答疑 / 推荐 `ai-service` | 📄 M2 文档就绪待审批（工程未建） | RAG + 引用 + 低置信兜底；LLM 仅推荐重排解释（M3） |
+| AI 答疑 / 推荐 `ai-service` | ✅ M2 编码完成，待 G4/G5/G6/G7 | RAG + 引用 + 低置信兜底 + 对话流前端页；LLM 仅推荐重排解释（M3） |
 
 ## 技术栈（版本锁定，见 `AGENTS.md` §2）
 
@@ -102,6 +102,7 @@ java -jar campuslearn-core\target\campuslearn-core-0.1.0-SNAPSHOT.jar --spring.p
 - 交付流程：[docs/01-process.md](docs/01-process.md) · 环境事实：[docs/00-environment.md](docs/00-environment.md) · 决策台账：[docs/decisions.md](docs/decisions.md)
 - M0 Spec / 计划：[docs/spec/M0-core.md](docs/spec/M0-core.md) · [docs/plan/M0-tdd.md](docs/plan/M0-tdd.md)
 - M1 Spec / 计划：[docs/spec/M1-business.md](docs/spec/M1-business.md) · [docs/plan/M1-tdd.md](docs/plan/M1-tdd.md)
+
 
 
 

@@ -1,0 +1,141 @@
+server:
+  port: 8081
+  shutdown: graceful
+
+spring:
+  application:
+    name: ai-service
+  threads:
+    virtual:
+      enabled: true
+
+  # 独立 PostgreSQL + pgvector 库（RED-02/RED-03：绝不连接业务 MySQL）
+  datasource:
+    url: ${PG_URL}
+    username: ${PG_USER}
+    password: ${PG_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      pool-name: ai-service-pool
+      maximum-pool-size: 10
+      minimum-idle: 1
+      connection-timeout: 3000
+      # 契约 §1.9：接口时间统一 Asia/Shanghai（timestamp(3) 按会话时区落库/读出）
+      connection-init-sql: SET TIME ZONE 'Asia/Shanghai'
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: false
+
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      database: ${REDIS_DATABASE:2}
+      timeout: 2s
+      connect-timeout: 2s
+
+  ai:
+    dashscope:
+      # 密钥仅来自环境变量（RED-06），未配置时健康检查 dashscope.configured=false
+      api-key: ${DASHSCOPE_API_KEY:}
+      # M6.1 属性语义：read-timeout 单位为秒（DashScopeAutoConfiguration 使用 Duration.ofSeconds）
+      # T2.14 调优：10s → 20s。真实 qwen-plus 答疑 P50≈6.9s/P95≈10.2s（M2-eval-report §11.6），
+      # 10s 会截断约 9.5% 的正常慢响应（7/74 条 10s 超时）；20s 覆盖真实 P95 且可环境变量覆盖。
+      read-timeout: ${AI_DASHSCOPE_READ_TIMEOUT_SECONDS:20}
+      chat:
+        options:
+          model: ${app.ai.model.chat}
+          temperature: 0.2
+      embedding:
+        options:
+          model: ${app.ai.model.embedding}
+          dimensions: ${AI_EMBEDDING_DIMENSIONS:1024}
+    vectorstore:
+      pgvector:
+        # 模式由 Flyway V1 管理（rag_chunks.embedding vector(1024)），禁止组件自动建表
+        initialize-schema: false
+        schema-validation: false
+        dimensions: 1024
+        index-type: hnsw
+        distance-type: cosine-distance
+
+# ai-service 业务参数（M2 Spec §9）
+app:
+  ai:
+    rag:
+      top-k: 5
+      similarity-threshold: 0.5
+      ef-search: 40
+      # T2.4 入库执行参数（下载/解析/切分/embedding）；生产不得打开 allow-private-addresses
+      ingest:
+        max-file-bytes: 20971520
+        connect-timeout-millis: 2000
+        read-timeout-millis: 30000
+        allowed-schemes: http,https
+        allow-private-addresses: false
+        max-chunks: 5000
+    lowconf-cache-ttl-seconds: 600
+    # T2.7 低置信 Redis 缓存开关（默认开启；排障/压测可关）
+    lowconf-cache-enabled: true
+    # T2.6 低置信兜底：FAQ 查询条数（课程级→全局，§11.8.1 limit 1–10）
+    fallback:
+      faq-limit: 3
+    chunk:
+      size: 800
+      overlap: 100
+    model:
+      chat: ${AI_CHAT_MODEL:qwen-plus}
+      embedding: ${AI_EMBEDDING_MODEL:text-embedding-v3}
+      # Spec §8.2：temperature=0.2（禁止硬编码，配置注入），max_tokens 可配
+      temperature: 0.2
+      max-tokens: 800
+  internal-sign:
+    secret: ${INTERNAL_SIGN_SECRET:}
+    secret-next: ${INTERNAL_SIGN_SECRET_NEXT:}
+    timestamp-window-seconds: 300
+    allowed-caller: business-monolith
+
+# T2.8 Resilience4j 熔断/慢调用参数（Spec §8.5；全部可配，禁止硬编码）
+# - dashscope-chat：ChatModel 调用；dashscope-embedding：query embedding 调用（AiResilience 内固定实例名）
+# - 生成 resilience4j.circuitbreaker.state 指标（契约 §12.2 冻结命名），由 starter 自动注册
+resilience4j:
+  circuitbreaker:
+    metrics:
+      enabled: true
+    configs:
+      default:
+        failure-rate-threshold: 50
+        sliding-window-size: 20
+        minimum-number-of-calls: 10
+        wait-duration-in-open-state: 30s
+        permitted-number-of-calls-in-half-open-state: 3
+        # T2.14 调优：5s → 15s。真实 qwen-plus P95≈10.2s，5s 会把正常慢调用误判为慢调用并过早 OPEN
+        # （预验证 Run A 68/74 被短路）；15s 高于真实 P95，正常流量不触发慢调用熔断。
+        # 降级仍由 failure-rate-threshold=50%（依赖真实失败，如超时/5xx）触发，测试用失败率开门。
+        slow-call-duration-threshold: 15s
+        slow-call-rate-threshold: 50
+        # 熔断 OPEN 时 actuator health 不整体 DOWN（答疑自动兜底，由 /internal/v1/health 报 circuitState）
+        register-health-indicator: false
+    instances:
+      dashscope-chat:
+        base-config: default
+      dashscope-embedding:
+        base-config: default
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+
+logging:
+  pattern:
+    level: "%5p [traceId:%X{traceId:-}]"
+  level:
+    com.campuslearn.ai: INFO
