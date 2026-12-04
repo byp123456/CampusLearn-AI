@@ -106,6 +106,21 @@ java -jar campuslearn-core\target\campuslearn-core-0.1.0-SNAPSHOT.jar --spring.p
 - M0 Spec / 计划：[docs/spec/M0-core.md](docs/spec/M0-core.md) · [docs/plan/M0-tdd.md](docs/plan/M0-tdd.md)
 - M1 Spec / 计划：[docs/spec/M1-business.md](docs/spec/M1-business.md) · [docs/plan/M1-tdd.md](docs/plan/M1-tdd.md)
 
+## 双仓库同步
+
+| 仓库 | 地址 | 内容 |
+| --- | --- | --- |
+| Gitee（`origin`） | <https://gitee.com/byp_hello/campus-learn-ai> | 完整开发历史 |
+| GitHub（`github`） | <https://github.com/byp123456/CampusLearn-AI> | 按里程碑切分的干净历史（`main`，作品集视图） |
+
+首次使用先完成一次 GitHub 登录（执行 `git push github main` 会唤起 Git Credential Manager 登录），之后每次提交后执行：
+
+```powershell
+.\scripts\push-all.ps1
+```
+
+脚本把完整历史推到 Gitee，再把当前代码快照生成一条干净提交追加到 GitHub `main`（自动剔除个人文档 `docs/resume/`，提交信息汇总新增提交标题）。`-DryRun` 只预览不推送，`-SkipGitee` / `-SkipGitHub` 可分别跳过。
+
 
 
 
