@@ -118,3 +118,12 @@ cd ai-service
 | 无 KB 语料导致无法评测 | T2.10 未完成 | 先落 demo 语料再进 T2.14；不允许"只测单条样例"充当评测 |
 | 沙箱/网络导致真实模型测试不稳定 | 会话环境 | 真实 smoke 单独执行留证；默认测试用 Fake（不降低断言强度） |
 | M1.8 门禁与 M2 争抢审查资源 | 排期 | M1.8 G7 已按用户指示跳过（发布追认延后），M2 已先行开工 |
+
+## 8. G4 r2 / G5 r2 / G6 状态（2026-12-03）
+
+| 门禁 | 结果 | 证据 |
+| --- | --- | --- |
+| G4 r2 独立验证 | ✅ **PASS WITH RISKS**：业务 459 / ai-service 256 / 前端 404 tests；评测 Round 6 P 引用 100%、无引用 0、N 兜底 100%；E2E 5/5 | `docs/evidence/M2-g4-verification-r2.md` |
+| G5 r2 独立复审 | ✅ **APPROVE WITH FINDINGS**：0 blocking / 0 新 major；MAJ-01/02/03/05/06 代码侧闭环，MAJ-04 人工抽检待做；7 minor 转后续 | `docs/reviews/M2-review-r2.md` |
+| G6 门禁 | ✅ **通过**：机械门禁 15/15；残余风险与 G7 人工事项已列明 | `docs/evidence/M2-gate.md` |
+| G7 人类审批 | ⏳ **待用户**：语料 6 篇 + P 集 30 条人工抽检、FAQ 9 条口径确认、风险书面接受 | `docs/evidence/M2-g7-checklist.md` |

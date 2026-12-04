@@ -708,7 +708,7 @@ data: {"confidence":0.82,"fallback":false,"traceId":"..."}
 
 ### 8.4 删除文档 `DELETE /api/v1/admin/rag/documents/{documentId}`（RAG-04）
 
-> **M2 实现 → 内部映射（v1.4）**：P0 由 M2 实现；业务侧软删业务文档后调用内部 **`DELETE /internal/v1/rag/documents/{documentId}`（§11.7.1）** 同步软删 + 删向量；检索侧 T+1min SLO 不变（§17.4）。
+> **M2 实现 → 内部映射（v1.4）**：P0 由 M2 实现；业务侧软删业务文档后，于 **AFTER_COMMIT 异步派发**内部 **`DELETE /internal/v1/rag/documents/{documentId}`（§11.7.1）**（有界线程池 + 短超时，失败仅 warn、无 outbox；T+1min 为**尽力 SLO**，G7 接受）。**删除后再次入库**：业务侧新建 `course_documents` 行（新 `documentId`），不复用 `DELETED` 行（V11）；内部 ingest 仍对 `DELETED` 文档返回 3001。
 
 软删 + 向量同步删除；**检索侧 SLO 见 17.4**。响应：`{ "documentId": 90001, "deleted": true }`。
 
@@ -935,7 +935,7 @@ data: {"confidence":0.82,"fallback":false,"traceId":"..."}
 
 #### 11.7.1 文档删除（软删 + 删向量）`DELETE /internal/v1/rag/documents/{documentId}`
 
-> **调用方/权限**：仅业务单体（INTERNAL，§2 签名）。对应公网 §8.4；检索侧 SLO T+1min（§17.4）。
+> **调用方/权限**：仅业务单体（INTERNAL，§2 签名）。对应公网 §8.4；由业务侧 AFTER_COMMIT **异步派发**（失败 warn、无 outbox），检索侧 T+1min 为**尽力 SLO**（§17.4，G7 接受）。
 
 **Path**：`documentId`（long，>0）。无请求体（签名按空 body 的 sha256，§2.1）。
 

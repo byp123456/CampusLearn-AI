@@ -14,7 +14,7 @@
 | --- | --- | --- | --- |
 | JDK 21 | `D:\JAVA\java\jdk-21_windows-x64_bin\jdk-21.0.12.1`（21.0.12.1 LTS） | 已安装，非默认 | 系统默认 `java` 为 11.0.16.1，`JAVA_HOME=D:\JAVA\Java` 指向 11 |
 | Maven | `D:\JAVA\apache-maven-3.9.9`（3.9.9） | 已安装，未在 PATH | `~/.m2/settings.xml` 已配阿里云镜像 `nexus-aliyun`，本地仓库 `D:/JAVA/apache-maven-3.9.9/repository` |
-| Git | 2.56.0.windows.2 | 可用 | 工作区**已 git init**，`master` 分支，提交含 `[AI]` 前缀 |
+| Git | 2.56.0.windows.2 | 可用 | 工作区**已 git init**，`master` 分支 |
 | Docker | 未安装 | 阻塞 Testcontainers | 仅探测到 `wsl.exe`；无 Docker Desktop / podman |
 | Node.js / npm | v20.19.6 | 可用 | 前端 `frontend/` 构建、单测（Vitest）、type-check 使用 |
 
@@ -124,7 +124,7 @@ cd frontend && npm ci && npm run build   # 前端
 | B-04 | 本地 MySQL 凭据/测试库 | M1 集成测试 | **已解决**（2026-11-30） |
 | B-06 | 需求/契约文档已入库 | — | **已完成**（2026-12-02：契约 v1.3.1 + M1.8 修复轮回填；见 §5） |
 | B-08 | M1.8 门禁 | M1.8 发布 | **待 G7 发布审批**：G4 r2 PASS WITH RISKS、G5 r2 APPROVE WITH FINDINGS（无 blocking/major）；`docs/evidence/M1.8-gate.md` 列 A-1～A-10 待人类接受；交付包待 G7 后生成 |
-| B-09 | M2 `ai-service` 工程与实现 | M2 | ✅ **编码完成（2026-12-03，T2.0–T2.14）**：ai-service **247 tests**、业务 **449 tests**、前端 **399 tests** 全绿；真实评测 P 引用 100%/N 兜底 100%/E2E 5/5；开发库已 seed 6 文档/63 chunk；待 G4/G5/G6/G7；语料/FAQ 仍需人工抽检确认 |
+| B-09 | M2 `ai-service` 工程与实现 | M2 | ✅ **G6 通过（2026-12-03）**：业务 **459 / ai-service 256 / 前端 404 tests**；评测 Round 6 P 引用 100%/无引用 0/N 兜底 100%；E2E 5/5；开发库 seed 6 文档/63 chunk；**待 G7 人类审批**（人工抽检语料/P 集 + FAQ 9 条口径 + 风险接受，见 `docs/evidence/M2-gate.md`/`M2-g7-checklist.md`） |
 | B-10 | 前端 E2E 为手工证据（Playwright 未落地） | 质量门禁 | M4 硬化阶段评估自动化 |
 | B-11 | Maven 依赖下载/工作区外写入 | M2 实施/验证 | ✅ **已缓解（2026-12-02）**：用户开放 `danger-full-access`，首批 M2 依赖已预取（见 §6.1） |
 | B-12 | **知识库语料为空**（`course_documents` 0 条，种子课程只有章节标题） | M2 RAG/评测 | 🚧 **草案已交付（2026-12-03）**：`docs/kb/` 6 篇语料（751 行）+ FAQ 候选（32 条，9 条待确认）+ 66 条问题草案；**待人类抽检 + T2.10 local seed 脚本入库**；正式链路仍走 OSS 上传 + admin ingest |

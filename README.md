@@ -4,7 +4,7 @@ AI 增强的在线教育/校园服务平台。架构为**模块化单体 + 独�
 
 - 业务单体 `campuslearn-core`：用户 / 课程 / 订单 / 学习（模块间 Java 接口调用，逻辑隔离）
 - AI 服务 `ai-service`：答疑 RAG + 推荐重排（M2 文档/依赖已就绪，工程待 G1 审批后创建）
-- 当前状态：M0、M1、M1.5（前端）、M1.6（资料/角色/文件）、M1.7（学习模块）已发布；M1.8 教师学习管理 G4 r2 PASS / G5 r2 APPROVE / G6 门禁通过（G7 经用户 2026-12-02 指示跳过，发布审批延后追认）；**M2 AI 答疑编码完成（T2.0–T2.14，2026-12-03）**，真实评测 P 引用 100%（74/74）/ N 兜底 100%（26/26）/ E2E 5/5，ai-service **247 tests**、业务 **449 tests**、前端 **399 tests** 全绿；OpenAPI v1.4.0（45 路径/53 操作）；**待 G4/G5/G6/G7**，语料/FAQ 仍需人工抽检确认。
+- 当前状态：M0、M1、M1.5（前端）、M1.6（资料/角色/文件）、M1.7（学习模块）已发布；M1.8 教师学习管理 G4 r2 PASS / G5 r2 APPROVE / G6 门禁通过（G7 经用户 2026-12-02 指示跳过，发布审批延后追认）；**M2 AI 答疑 G4 r2 PASS / G5 r2 APPROVE / G6 门禁通过（2026-12-03）**，真实评测 P 引用 100%（74/74）/ N 兜底 100%（26/26）/ E2E 5/5；业务 **459** / ai-service **256** / 前端 **404 tests** 全绿；OpenAPI v1.4.0（45 路径/53 操作）；**待 G7 人类审批**（语料/P 集抽检、FAQ 9 条口径、风险接受）。
 
 ## 模块状态
 
@@ -14,8 +14,10 @@ AI 增强的在线教育/校园服务平台。架构为**模块化单体 + 独�
 | 课程 `course` | ✅ 已实现 | 列表/详情/CRUD/上下架/预览文档/章节课时/免费试看/视频/文件上传 |
 | 订单 `order` | ✅ 已实现 | 下单幂等/支付回调/取消/退款/状态机/课程销量统计 |
 | 学习 `learning` | ✅ 已实现（M1.7） | 选课/开通、章节进度幂等、学习记录、完成状态、学习行为画像（outbox） |
-| 教师学习管理（M1.8） | 🚧 代码完成待门禁 | 章节 CRUD/排序/软删 `force`、试看/视频、学生学习进度、销量/学习人数 |
-| AI 答疑 / 推荐 `ai-service` | ✅ M2 编码完成，待 G4/G5/G6/G7 | RAG + 引用 + 低置信兜底 + 对话流前端页；LLM 仅推荐重排解释（M3） |
+| 教师学习管理（M1.8） | ✅ 编码/G4 r2/G5 r2/G6 完成；G7 跳过待追认 | 章节 CRUD/排序/软删 `force`、试看/视频、学生学习进度、销量/学习人数 |
+| AI 答疑 `ai-service`（M2） | ✅ 编码完成，G4 r2 / G5 r2 / G6 通过，待 G7 | RAG 入库/检索/引用/置信度/兜底 + 低置信缓存/质量数据 + Resilience4j 韧性 + admin RAG/FAQ API + 对话流 `/ai` 页；评测 P 引用 100% / N 兜底 100% / E2E 5/5 |
+| 推荐与质量运营（M3） | ⏳ 未开始 | 冷启动推荐、Top-5 重排解释、AI 质量台、教师答疑/审核状态机（学习画像数据已就绪） |
+| 运营后台 `admin` | 🚧 基础 API 已有，UI 部分 P1 | 用户/订单/课程/审计（M1）；RAG/FAQ 管理 API（M2）；质量台/FAQ 管理 UI 未做 |
 
 ## 技术栈（版本锁定，见 `AGENTS.md` §2）
 
@@ -97,6 +99,7 @@ java -jar campuslearn-core\target\campuslearn-core-0.1.0-SNAPSHOT.jar --spring.p
 - 学习模块 Spec / 计划：[docs/spec/M1.7-learning.md](docs/spec/M1.7-learning.md) · [docs/plan/M1.7-tdd.md](docs/plan/M1.7-tdd.md)
 - **M2 AI 答疑 Spec / 计划 / 评测集**：[docs/spec/M2-ai-chat.md](docs/spec/M2-ai-chat.md) · [docs/plan/M2-tdd.md](docs/plan/M2-tdd.md) · [docs/spec/M2-eval-set.md](docs/spec/M2-eval-set.md)（待 G1 审批）
 - 教师学习管理 Spec / 计划：[docs/spec/M1.8-teacher-learning.md](docs/spec/M1.8-teacher-learning.md) · [docs/plan/M1.8-tdd.md](docs/plan/M1.8-tdd.md)
+- M2 AI 答疑 Spec / 计划 / 评测门禁：[docs/spec/M2-ai-chat.md](docs/spec/M2-ai-chat.md) · [docs/plan/M2-tdd.md](docs/plan/M2-tdd.md) · [docs/evidence/M2-gate.md](docs/evidence/M2-gate.md) · [docs/evidence/M2-g7-checklist.md](docs/evidence/M2-g7-checklist.md)
 - 资料/权限/文件 Spec / 计划：[docs/spec/M1.6-profile-role-upload.md](docs/spec/M1.6-profile-role-upload.md) · [docs/plan/M1.6-tdd.md](docs/plan/M1.6-tdd.md)
 - 前端 Spec / 计划：[docs/spec/FE-mvp.md](docs/spec/FE-mvp.md) · [docs/plan/FE-tdd.md](docs/plan/FE-tdd.md)
 - 交付流程：[docs/01-process.md](docs/01-process.md) · 环境事实：[docs/00-environment.md](docs/00-environment.md) · 决策台账：[docs/decisions.md](docs/decisions.md)

@@ -3,7 +3,7 @@
 > 依据：`CampusLearn_AI_PRD.md`（AI-01~07、RAG-01~04、ADMIN-02/03、§6.8 降级矩阵）、`Implements.md`（§2 内部签名、§6 AI 答疑、§8 RAG 管理、§11 内部接口、§14 错误码、§17.4 同步 SLO）、`AGENTS.md`（§5/§6）、`TECH_STACK.md`、`docs/00-environment.md`。
 > 定位：在 M1/M1.6/M1.7/M1.8 业务闭环之上交付**不是套壳的 AI 答疑**：检索 → 引用 → 置信度 → 低置信兜底，AI 故障不拖垮主站。
 > 状态：**已批准（G1，2026-12-02 用户："批准 M2 + 排期 A"）**：D-M2-01~09 + 契约 v1.4 增量 + 本 Spec 范围均通过；**排期 A** = 先收尾 M1.8 门禁（G4/G5/G7），再开始 M2 编码（T2.0 起）。
-> 起草：Lead（2026-12-02）；前置环境已于 2026-12-02 实测就绪（见 §1）。**实现进度：T2.0–T2.14 已完成（2026-12-02~03）**：契约 v1.4 / ai-service 骨架+签名 / PG 迁移 / RAG 入库+检索+答疑 / 低置信缓存+质量落库 / 熔断降级 / 业务 `POST /api/v1/ai/chat` / RAG 管理 / FAQ 最小版 / 前端 `/ai` **对话流答疑页**；**seed 6 篇/63 chunk**；**T2.14 真实评测：P 引用命中 100%（74/74）、无引用 0%、N 兜底 100%（26/26）、E2E 5/5**；**ai-service 247 tests、业务单体 449 tests、前端 399 tests 全绿**；OpenAPI **v1.4.0（45 路径/53 操作）** 已同步。**下一步 G4 独立验证 → G5 审查 → G6 → G7。**
+> 起草：Lead（2026-12-02）；前置环境已于 2026-12-02 实测就绪（见 §1）。**实现进度：T2.0–T2.14 已完成（2026-12-02~03）**：契约 v1.4 / ai-service 骨架+签名 / PG 迁移 / RAG 入库+检索+答疑 / 低置信缓存+质量落库 / 熔断降级 / 业务 `POST /api/v1/ai/chat` / RAG 管理 / FAQ 最小版 / 前端 `/ai` **对话流答疑页**；**seed 6 篇/63 chunk**；**T2.14 真实评测：P 引用命中 100%（74/74）、无引用 0%、N 兜底 100%（26/26）、E2E 5/5**。**G4 r2 PASS WITH RISKS（Round 6 独立评测 100%/0/100%、E2E 5/5）、G5 r2 APPROVE WITH FINDINGS（0 blocking/0 新 major）、G6 门禁通过，待 G7 人类审批**；测试：ai-service **256**、业务 **459**、前端 **404**；OpenAPI v1.4.0（45 路径/53 操作）。
 
 - 阶段：M2 AI 答疑可信（M1.8 之后；不改变 M3/M4 范围）
 - 前置：M1/M1.5/M1.6/M1.7 已发布；M1.8 门禁（G4/G5/G7）**排期 A 要求先收尾**（2026-12-02 用户批准）
@@ -248,7 +248,7 @@ chat(courseId?, question, accessibleCourseIds, traceId)
 
 ### 8.4 低置信缓存（Redis）
 
-- Key：`ai:lowconf:{courseId|global}:{sha256(normalized question)}`，TTL 10min，值为兜底响应 JSON（FAQ/未找到），避免重复打爆模型/检索。
+- Key：`ai:lowconf:{courseId}:{sha256(normalized question)}`（指定课程）或 `ai:lowconf:global:{scopeHash}:{sha256(normalized question)}`（未指定课程；`scopeHash`=sorted(accessibleCourseIds) 的 sha256 前 16 hex，防跨可访问范围共享），TTL 10min，值为兜底响应 JSON（FAQ/未找到），避免重复打爆模型/检索。
 - Redis 3.2 兼容（D-M1-20）：只用 `SETEX/GET`。
 
 ### 8.5 韧性参数（可配；默认值按 T2.14 实测调优，见 D-M2-11）
@@ -258,6 +258,8 @@ chat(courseId?, question, accessibleCourseIds, traceId)
 | 业务→ai-service | connect 2s / read **25s**（覆盖 ai-service 内部模型 20s 超时 + 兜底返回） | failureRate 50%（滑动窗口 20，慢调用 **15s** 占比 50%），open 30s |
 | ai-service→DashScope | connect 2s / read **20s** | failureRate 50%（窗口 20，慢调用 **15s** 占比 50%），open 30s |
 | SSE（P1） | 首 token 3s / 总 60s / 心跳 15s | 同 chat |
+
+> **同步钩子（T2.11/G5 修复）**：业务侧课程上下架 / 文档删除在 AFTER_COMMIT **异步派发**（有界线程池 + 短超时，失败 warn、无 outbox/重试）；T+5min/T+1min 属**尽力 SLO**，G7 书面接受；人工补偿方式见 `docs/evidence/M2-gate.md`。
 
 ### 8.6 可观测与安全
 
