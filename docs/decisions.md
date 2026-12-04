@@ -122,6 +122,24 @@
 | D-M2-11 | **T2.14 实测调优**：DashScope options 改用原生 `DashScopeChatOptions`（修复 maxTokens 不兼容）；`spring.ai.dashscope.read-timeout` 20s、ai-service 熔断慢调用 15s；业务→AI read timeout 默认 25s、业务熔断慢调用 15s；新增咨询/服务意图检测兜底（不检索不调模型，FAQ/未找到）；阈值 0.5/咨询兜底不改 RAG 主链路 | 中（配置/体验） | 已实现（2026-12-03，待 G5/G7 审查追认） |
 | D-M2-12 | **G5 r1 修复轮语义（2026-12-03）**：咨询/服务意图改为评分检测（未见正例 28/28、技术负例 0/26）；低置信缓存 global key 加 scopeHash；删除后重入新建 documentId（V11 生成列唯一索引）；RAG 同步钩子改 AFTER_COMMIT 异步派发（尽力 SLO、无 outbox）；评测增加 strict 引用指标；前端 AI 请求 timeout 30s | 中（质量/行为） | 已实现（2026-12-03，G4 r2/G5 r2 验证，待 G7 追认） |
 
+## 3.4 M3 推荐与运营决策（2026-12-04 用户批准）
+
+> 前置：M1.7 画像（`LearningProfileApi`）与 M2 质量数据（`low_confidence_queries`）已就绪；M2 G6 通过、G7 发布审批仍待人类（本阶段可并行开发，不阻塞）。
+> 依据：`docs/spec/M3-recommend.md` v0.1、`docs/plan/M3-tdd.md` v0.1、PRD §6.6/§6.7、Implements §7/§9/§11.2/§11.9、AGENTS §6.3。
+
+| 编号 | 决策 | 风险 | 状态 |
+| --- | --- | --- | --- |
+| D-M3-01 | **模块落位**：业务新建 `recommend` 模块；跨模块只读经新 `UserProfileApi`（major/interestTags）、新 `CourseRecommendApi`（on-shelf 候选批量）、现有 `LearningProfileApi`/`LearningAccessApi`；禁止跨模块 Mapper/Entity | 中（边界） | 已批准（2026-12-04 用户） |
+| D-M3-02 | **冷启动公式**：`score = 0.55*tag + 0.25*major + 0.20*hot`；排除已开通/下架/当前课程；无标签走热门；稳定排序；不引入 CF/embedding 召回 | 低 | 已批准（2026-12-04 用户） |
+| D-M3-03 | **行为相似口径**：`recentCourseIds` 的 tags/category + `tagWeights` 加权；不足 limit 用冷启动补位；只读画像 | 低 | 已批准（2026-12-04 用户） |
+| D-M3-04 | **LLM 重排预算**：ai-service `/internal/v1/recommend/rerank`（仅重排+解释，不新增候选）；业务侧 **600ms 预算 + 独立熔断**；超时/异常/非法 JSON 保留规则结果（`fallback=true/explainAvailable=false`），不空推荐/不 5xx | 中（体验） | 已批准（2026-12-04 用户） |
+| D-M3-05 | **埋点**：`recommend_events`（eventId UNIQUE，单批≤100，EXPOSURE/CLICK/DETAIL_VIEW，±5min 容忍）；写失败可丢并日志（P0 接受，不引入 MQ） | 低（数据） | 已批准（2026-12-04 用户） |
+| D-M3-06 | **质量台口径**：P0 低置信列表 + 近似指标（`chatTotal` 自启动累计、`noCitationCount` 恒 0 等，前端必须标注口径）；FAQ 复用 M2 API；「加入 FAQ」为业务组合动作，不新增内部接口 | 中（数据真实性） | 已批准（2026-12-04 用户） |
+| D-M3-07 | **前端范围**：课程中心「为你推荐」+ 课程详情「相关课程」+ 管理端 `/admin/ai/quality`、`/admin/ai/faq`；未登录不请求推荐；失败静默 | 低 | 已批准（2026-12-04 用户） |
+| D-M3-08 | **教师答疑/审核状态机**（D-L-16）：P1，建议 M3.5 或 M4 前单独阶段；不阻塞 M3 P0 | 中（范围） | 已批准（2026-12-04 用户） |
+| D-M3-09 | **契约版本**：Implements/OpenAPI **v1.5.0**，补 recommendations/events/quality 4 路径与 M3 实现状态；推荐/FAQ 既有字段不变 | 低（契约） | 已批准（2026-12-04 用户） |
+| D-M3-10 | **M3 出口**：P0（推荐+LLM 重排+埋点+质量台+FAQ UI）通过 G4/G5/G6/G7；P1（教师答疑、NDCG 报表）显式登记不阻塞 | 低 | 已批准（2026-12-04 用户） |
+| D-M3-11 | **LLM 解释异步化（G5 修复，2026-12-04）**：`GET /recommendations` 只做规则召回立即返回（首次 `explainAvailable=false/fallback=false`）；后台异步 rerank 成功写 Redis 缓存（key=user+scene+courseId+itemIds，TTL 300s），后续同请求命中返回 `explainAvailable=true`；CB 增加慢调用 1200ms/50%（业务与 ai-service rerank），CB OPEN 跳过 AI；`fallback` 仅无候选/空结果，不再代表"解释未就绪" | 中（行为） | ✅ 已实现并校准（G5 r2 关闭 NEW-MAJ-01：慢调用业务 3000ms/ai 4000ms；Spec/Plan v0.2 已回填；待 G7 追认） |
 ## 4. 前端决策（已批准）
 
 | 编号 | 决策 | 风险 | 状态 |

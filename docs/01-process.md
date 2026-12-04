@@ -103,7 +103,7 @@ $ <命令原文>
 | M1.7 学习模块 | `docs/spec/M1.7-learning.md` | `docs/plan/M1.7-tdd.md` | ✅ 后端 47 类/234 tests + 前端 44 文件/299 tests（E2E 20/20） | ✅ G4 R3 PASS WITH RISKS | ✅ G5 复审通过 | ✅ **G7 已发布**（2026-12-01，接受 A-L1～A-L12） | ✅ 已发布 |
 | M1.8 教师学习管理 | `docs/spec/M1.8-teacher-learning.md` v0.2 | `docs/plan/M1.8-tdd.md` | ✅ 后端 58 类/322 tests + 前端 52 文件/347 tests（G4 r2 独立复跑 3 次一致；E2E smoke 51/51） | ✅ **G4 r2 PASS WITH RISKS**（`M1.8-g4-verification-r2.md`） | ✅ **G5 r2 APPROVE WITH FINDINGS**（BLK 5/5 闭环、MAJ 7/8、0 新增 blocking/major；`M1.8-review-r2.md`） | ⏭ **G7 跳过**（2026-12-02 用户指示，先开始 M2）；A-1～A-10 与发布审批延后追认 | 🚧 已过 G6；发布待追认（不阻塞 M2） |
 | M2 AI 答疑 | `docs/spec/M2-ai-chat.md` v0.2 · 评测 `docs/spec/M2-eval-set.md` | `docs/plan/M2-tdd.md` v0.2（T2.0–T2.17） | ✅ 编码完成（T2.0–T2.14）：ai-service **256 tests**、业务 **459 tests**、前端 **404 tests** 全绿；评测 Round 6 P 引用 100%/无引用 0%/N 兜底 100%；E2E 5/5 | ✅ **G4 r2 PASS WITH RISKS**（`M2-g4-verification-r2.md`） | ✅ **G5 r2 APPROVE WITH FINDINGS**（0 blocking/0 新 major；`M2-review-r2.md`） | ⏳ **G7 人类审批待用户**；语料/P 集抽检、FAQ 9 条口径仍待确认 | 🚧 **G6 通过，待 G7**（`M2-gate.md`、`M2-g7-checklist.md`） |
-| M3 推荐与运营 | - | - | - | - | - | - | 未开始（画像数据侧已就绪：`user_learning_profiles` + `LearningProfileApi`） |
+| M3 推荐与运营 | `docs/spec/M3-recommend.md` v0.2（G1 已批准；v0.2 为 G5 修复回填） | `docs/plan/M3-tdd.md` v0.1（T3.0–T3.14） | ✅ **编码+E2E 完成**：T3.0–T3.11；业务 **558** / ai-service **319** / 前端 **491** tests；M3 E2E **8/8** | ✅ **G4 r2 PASS WITH RISKS**（`M3-g4-verification-r2.md`） | ✅ **G5 r2 APPROVE WITH FINDINGS**（r1 2 major 闭环、NEW-MAJ-01 已修、NEW-MAJ-02 已回填；`M3-review-r2.md`） | ✅ G1 已批准（2026-12-04）；⏳ **G7 待人类** | 🚧 **G6 通过，待 G7**（`M3-gate.md`、`M3-g7-checklist.md`）；M2 G7 仍待补签 |
 | M4 硬化 | - | - | - | - | - | - | 未开始 |
 
 

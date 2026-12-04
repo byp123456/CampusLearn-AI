@@ -1,10 +1,12 @@
-# CampusLearn AI 接口契约文档 v1.4（冻结候选版）
+# CampusLearn AI 接口契约文档 v1.5.1（冻结候选版）
 
 > 依据《CampusLearn_AI_PRD.md》与各阶段 Spec 生成。  
-> 本版定位：**可冻结的前后端联调与验收契约**。v1.1 补齐错误响应体、幂等冲突语义、内部签名算法、SSE 帧序列、限流响应头、RAG 异步终态、审计结构、向后兼容规则与契约测试要求；v1.2 新增学习模块（§19）；**v1.3 回填 M1.6（资料/角色/文件/预览文档）并增量 M1.8（教师学习管理：章节/课时、免费试看、视频、学生学习进度、销量统计）；v1.3.1 为 M1.8 G5 修复轮最小修订（视频直链裁剪、章节统计口径、videoUrl 校验、销量口径、webm/流式上传）；v1.4 为 M2 AI 答疑内部接口增量（§11.4–§11.9）并标注 §6/§8/§9 的 M2 实现状态**。  
-> 本文档以 OpenAPI 3.1 为字段单一事实源（`docs/openapi/v1.yaml`，**当前 v1.3.1**），Markdown 负责业务语义、失败路径与红线映射。  
+> 本版定位：**可冻结的前后端联调与验收契约**。v1.1 补齐错误响应体、幂等冲突语义、内部签名算法、SSE 帧序列、限流响应头、RAG 异步终态、审计结构、向后兼容规则与契约测试要求；v1.2 新增学习模块（§19）；**v1.3 回填 M1.6（资料/角色/文件/预览文档）并增量 M1.8（教师学习管理：章节/课时、免费试看、视频、学生学习进度、销量统计）；v1.3.1 为 M1.8 G5 修复轮最小修订（视频直链裁剪、章节统计口径、videoUrl 校验、销量口径、webm/流式上传）；v1.4 为 M2 AI 答疑内部接口增量（§11.4–§11.9）并标注 §6/§8/§9 的 M2 实现状态；v1.5 为 M3 推荐模块 + 内部重排实现状态；v1.5.1 为 M3 质量台（§9.1/§9.2/§11.9）实现状态与 P0 诚实口径**。  
+> 本文档以 OpenAPI 3.1 为字段单一事实源（`docs/openapi/v1.yaml`，**当前 v1.5.1**），Markdown 负责业务语义、失败路径与红线映射。
 > **v1.3.1 策略**：纯语义回填 + 安全默认修复，不删除/收窄已发布字段、枚举或错误码；路径集合不变（`OpenApiConsistencyTest` 双向校验保持绿）。修复内容见 §18 CHANGELOG 与 `docs/evidence/self-M1.8-fix.md`。  
 > **v1.4 策略**：只增不删——仅新增**内部接口**（`/internal/v1/**`，不进入 OpenAPI、不暴露公网）与实现状态标注；**公网路径/字段/枚举/错误码集合不变，无 breaking change、未新增错误码**。OpenAPI v1.4.0 **已同步（T2.9 新增公网 `POST /api/v1/ai/chat`；内部接口仍不进入 OpenAPI）**。
+> **v1.5 策略（M3）**：只增不删——补 §7 推荐模块的 **M3 实现状态与口径**、§11.2 内部重排实现状态/请求响应字段/降级语义；公网新增 M3 已冻结的 `GET /api/v1/recommendations`、`POST /api/v1/recommendations/events` 实现状态（路径/字段/枚举沿用既有冻结值，无 breaking change、未新增错误码）；`docs/openapi/v1.yaml` 同步 **v1.5.0**。质量台/FAQ 运营路径（§9）由 M3 T3.7/T3.8 后续任务补充。  
+> **v1.5.1 策略（M3 质量台）**：只增不删——§9.1/§9.2 质量台由 **M3 T3.7/T3.8 实现**（业务鉴权后转发内部 §11.9；OPERATOR/ADMIN），补实现状态、响应字段与 **P0 诚实口径**（近似指标 + `note` 说明，D-M3-06）；§11.9.1/§11.9.2 标注 M3 实现状态与数据源；§12.2 追加质量台所用 Micrometer 计数器命名；`docs/openapi/v1.yaml` 同步 **v1.5.1**（新增 2 条公网质量台路径）。内部 `/internal/v1/quality/**` 不进入 OpenAPI；**公网既有路径/字段/枚举/错误码集合不变、未新增错误码**。
 
 ---
 
@@ -15,9 +17,9 @@
 | 项      | 内容                                                    |
 | ------ | ----------------------------------------------------- |
 | 项目     | CampusLearn AI                                        |
-| 文档版本   | v1.4（冻结候选；v1.2 学习模块、v1.3 回填 M1.6 + 增量 M1.8、v1.3.1 M1.8 G5 修复轮语义修订、v1.4 M2 AI 答疑内部接口增量） |
-| 生成日期   | 2026-12-02（v1.4 M2 契约增量；同日含 v1.3.1 M1.8 修复轮修订） |
-| 本版说明   | v1.4 只增不删：新增 §11.4–§11.9 内部接口、§11.3 健康组件补充、§6/§8/§9 M2 实现状态标注；公网路径/字段/枚举/错误码不变；`docs/openapi/v1.yaml` v1.4.0（T2.9 新增公网 `POST /api/v1/ai/chat`；内部接口不进 OpenAPI） |
+| 文档版本   | v1.5.2（冻结候选；v1.2 学习模块、v1.3 回填 M1.6 + 增量 M1.8、v1.3.1 M1.8 G5 修复轮语义修订、v1.4 M2 AI 答疑内部接口增量、v1.5 M3 推荐模块 + 内部重排实现状态、v1.5.1 M3 质量台实现与口径、v1.5.2 M3 G5 MAJ-01/02 修复：解释异步缓存 + 熔断慢调用阈值语义） |
+| 生成日期   | 2026-12-04（v1.5.2 M3 G5 修复轮契约语义修订；v1.5.1 M3 质量台契约回填；v1.5 M3 推荐契约增量同日；v1.4 M2 契约增量 2026-12-02；v1.3.1 M1.8 修复轮修订同日） |
+| 本版说明   | v1.5.2 只增不删（**字段/枚举/错误码不变，仅语义与实现说明**）：§7/§7.1 推荐 LLM 解释改为**异步 + Redis 缓存**语义（主响应不等待 LLM；首次 `explainAvailable=false/fallback=false`；异步成功后同参数后续请求 `explainAvailable=true`；`fallback` 收窄为无候选/空结果兜底）；§11.2 内部重排补业务侧**异步预算 3000ms、慢调用阈值 1200ms/50%、CB OPEN 跳过 AI 调用、失败/超时计入 CB 且不写缓存**；§18 CHANGELOG 新增 v1.5.2；OpenAPI v1.5.2 仅描述/版本更新（推荐路径/字段不变）。v1.5.1 与更早内容保持不变 |
 | 架构基线   | 模块化单体 + 独立 `ai-service`（模式 B）                         |
 | 鉴权方式   | 会话 Token（Redis），`Authorization: Bearer <token>`；内部接口 `X-Internal-*` 签名（§2） |
 | 字符集    | UTF-8，`Content-Type: application/json; charset=UTF-8` |
@@ -607,6 +609,13 @@ data: {"confidence":0.82,"fallback":false,"traceId":"..."}
 
 ## 7. 推荐模块（FE-REC）
 
+> **实现状态（M3，v1.5，T3.4–T3.6）**：§7.1/§7.2 均为 **P0，由 M3 业务 `recommend` 模块实现**；路径/请求/响应字段沿用本版冻结值，无 breaking change。核心口径：
+> - **只读边界**：只经 `user/api`（`UserProfileApi`：major/interestTags）、`course/api`（`CourseRecommendApi`：on-shelf 候选批量查询）、`learning/api`（`LearningProfileApi` 画像、`LearningAccessApi` 已开通排除）读数据；不写学习/订单数据；推荐只在读路径被调用（学习写链路不调用推荐/AI）。
+> - **冷启动（D-M3-02）**：`score = 0.55*tag + 0.25*major + 0.20*hot`；`tag` 为兴趣标签与课程 tags 交并比、`major` 为专业相等、`hot` 为同批候选 `studentCount` min-max 归一（全相同=0）；排除下架/已开通/当前课程；无标签用户直接热门（`RULE_HOT`）；候选不足用热门补齐；稳定排序 score desc → studentCount desc → courseId asc。
+> - **行为相似（D-M3-03）**：画像 `recentCourseIds` 的 tags/category + `tagWeights`；`similarity = 0.5*tagOverlap + 0.3*categoryMatch + 0.2*tagWeightNorm`；排除已学/已购/当前；不足 limit 用冷启动补位；理由 `SIMILAR_COURSE`/`RULE_TAG`。
+> - **LLM 重排（D-M3-04；v1.5.2 G5 MAJ-01/02 修复）**：规则结果 ≤10 后<b>不同步等待 LLM</b>——主响应只做规则召回 + 读 Redis 解释缓存（key=`recommend:explain:{userId}:{scene}:{courseId|0}:{sha256(排序后 courseId 列表)}`，TTL 默认 300s）；**首次缓存 miss 立即返回规则 items（`explainAvailable=false`、`fallback=false`）并异步提交一次重排**（有界线程池 + Redis SETNX 防抖 10s + 独立熔断 `aiServiceRecommend`，异步预算默认 3000ms）；后台成功且合法（只含候选/无重复/非空）→ 写缓存，后续同 key 请求返回 `explainAvailable=true` + `explainText` 并应用 ranking；失败/超时/熔断/非法 → 只日志、不写缓存，主响应不受影响。`fallback` 语义收窄为**无候选/空结果兜底**（`items=[]` 时 true；解释未就绪/失败不再置 true）。**有候选时 items 永不为空**；Redis 不可用 fail-open 到规则结果（HTTP 200，不 5xx）。
+> - **枚举口径**：M3 实际只使用 `reasonType=RULE_TAG/RULE_HOT/SIMILAR_COURSE`；LLM 解释只经 `explainText`，不改 `reasonType`（`ITEM_CF`/`LLM_EXPLAIN` 保留在 §17.3 枚举中，M3 不启用）。
+
 ### 7.1 推荐列表 `GET /api/v1/recommendations`（REC-01~03，STUDENT+）
 
 **Query**：`scene`（`HOME`/`COURSE_DETAIL`/`LEARNING`，必填）、`courseId`（详情页必填）、`limit`（默认 5，≤10）。
@@ -626,7 +635,11 @@ data: {"confidence":0.82,"fallback":false,"traceId":"..."}
 
 **reasonType 枚举**：`RULE_TAG`、`RULE_HOT`、`SIMILAR_COURSE`、`ITEM_CF`、`LLM_EXPLAIN`。
 
-> 主响应不依赖 LLM；LLM 失败仅 `explainAvailable=false`，推荐不为空（REC-03）。
+> 主响应不依赖 LLM（不等待）；解释为异步生成 + 缓存命中，解释不可用仅 `explainAvailable=false`，推荐不为空（REC-03）。
+>
+> > **v1.5.2 解释异步缓存语义（G5 MAJ-01 修复）**：首次请求（缓存 miss）在 300ms 级业务耗时内返回规则 items，`explainAvailable=false`、`fallback=false`，同时后台异步提交重排；后台成功后写 Redis 解释缓存，**同参数后续请求**返回 `explainAvailable=true` + `explainText` 并应用缓存 ranking；异步失败/超时/熔断不写缓存、不影响主响应；`fallback=true` 仅出现在无候选/空结果；Redis 不可用 fail-open 到规则结果（不 5xx）。
+>
+> **M3 实现补充（v1.5）**：`limit` 默认 5、上限 10（>10 收敛为 10，<1 → 1001）；`scene` 只接受 HOME/COURSE_DETAIL/LEARNING（非法 → 1001），COURSE_DETAIL 缺 `courseId` → 1001；未登录 → 401/2001。日志记录 traceId/scene/itemCount/explainAvailable/explainCacheHit/fallback/latencyMs，不打印用户兴趣标签原文与解释全文。
 
 > **与学习模块的关系（v1.2）**：`scene=LEARNING` 的召回信号来自学习模块画像（`learning_signals` → `user_learning_profiles`：最近学习课程 / 标签权重 / 累计时长），推荐只**读**画像（`LearningProfileApi`），不反向侵入学习主链路；学习行为写入与聚合规则见 §19.11。冷启动无画像时回退规则（REC-01）。
 
@@ -652,6 +665,8 @@ data: {"confidence":0.82,"fallback":false,"traceId":"..."}
 | 成对要求     | 允许仅 EXPOSURE；CLICK 建议有对应 EXPOSURE |
 
 **响应 200**：`{ "ack": true, "accepted": 2, "duplicated": 0 }`。
+
+> **M3 实现状态（v1.5，T3.5）**：`recommend_events`（业务 MySQL，V12）承载；`event_id` 唯一索引 + 单条多值 `INSERT IGNORE` 实现 eventId 幂等（重复丢弃；`accepted=实际插入数`、`duplicated=提交数-accepted`）；单批 ≤100、eventId 非空 ≤64、scene/event 只接受 §17.3 冻结枚举（非法 → 1001）；`clientTs` 可空、±5 分钟容忍（超出仍记录并 warn，不拒绝）；写失败只日志且仍返回 `ack=true`（P0 允许丢少量埋点，不引入 MQ，D-M3-05 登记）。
 
 ---
 
@@ -724,21 +739,43 @@ data: {"confidence":0.82,"fallback":false,"traceId":"..."}
 
 ## 9. FAQ 与 AI 质量台（FE-ADMIN）
 
-> **实现状态（M2，v1.4）**：§9.1/§9.2 质量台为 **P1**——M2 只做**数据准备**（低置信 `low_confidence_queries` 落库 + 关键指标埋点，见 `docs/spec/M2-ai-chat.md` §8.6），不实现对外质量台可视化；§9.3/§9.4 FAQ 的 **P0 子集**由 M2 实现（运营新增/改/删/查，低置信兜底使用），FAQ 数据存 ai-service，业务侧经内部签名接口 §11.8 转发。**路径/字段语义保持冻结**（本版仅加实现状态标注）。
+> **实现状态（M2，v1.4）**：§9.1/§9.2 质量台为 **P1**——M2 只做**数据准备**（低置信 `low_confidence_queries` 落库 + 关键指标埋点，见 `docs/spec/M2-ai-chat.md` §8.6），不实现对外质量台可视化；§9.3/§9.4 FAQ 的 **P0 子集**由 M2 实现（运营新增/改/删/查，低置信兜底使用），FAQ 数据存 ai-service，业务侧经内部签名接口 §11.8 转发。**路径/字段语义保持冻结**（本版仅加实现状态标注）。  
+> **实现状态（M3 T3.7/T3.8，v1.5.1）**：§9.1/§9.2 已实现——业务 `AiQualityAdminController`（`@PreAuthorize('OPERATOR','ADMIN')`）鉴权后转发 ai-service 内部质量数据接口 §11.9.1/§11.9.2；业务侧不落质量数据、不做二次统计。**不新增「加入 FAQ」接口**：前端以 M2 §9.3 `POST /api/v1/admin/ai/faq` 组合完成（预填低置信 `queryPreview` 为 question + 人工 answer），见 M3 Spec §7.4 / D-M3-06。
 
 ### 9.1 低置信 query 列表 `GET /api/v1/admin/ai/quality/low-confidence`（ADMIN-02）
 
-> **实现状态（M2）**：**P1，M2 不实现对外列表**；M2 仅由 ai-service 低置信兜底路径落库（`docs/spec/M2-ai-chat.md` §6.5 `low_confidence_queries`），内部查询接口 §11.9.1 为 P1、字段对齐本节。
+> **实现状态（M2）**：**P1，M2 不实现对外列表**；M2 仅由 ai-service 低置信兜底路径落库（`docs/spec/M2-ai-chat.md` §6.5 `low_confidence_queries`），内部查询接口 §11.9.1 为 P1、字段对齐本节。  
+> **实现状态（M3 T3.7/T3.8，v1.5.1）**：**已实现**；OPERATOR/ADMIN 可查，其他角色 403/2002、未登录 401/2001；业务侧参数守门后转发 §11.9.1，字段与内部 records[] 同义。
 
-**Query**：`page`、`pageSize`、`from`、`to`、`courseId`、`marked`（bool）。
+**Query**：`page`（默认 1，≥1）、`pageSize`（默认 10，1–100）、`page * pageSize ≤ 10000`（§1.5）、`from`/`to`（ISO-8601 带偏移，按 `created_at` 闭区间过滤）、`courseId`（可选，>0）、`fallbackType`（可选，枚举同 §6.1）、`marked`（bool，**P1 未实现**：M2 数据模型不含人工标记字段，本版不返回 marked；登记为 P1 未决项）。
+
+**响应 200 `data`**：分页结构 `records`（按 `id DESC`，字段 `id/traceId/userId/courseId/queryHash/queryPreview/topSimilarity/fallbackType/createdAt`，口径同 §11.9.1）+ `page/pageSize/total/totalPages`。`queryPreview` 只返回脱敏/截断值（≤200，不含 query 明文）；`queryHash` 为原问题 sha256 裸 64 位小写 hex。
+
+**错误**：`1001`（from/to/fallbackType/courseId 非法）；`1002`（分页/深翻页非法）；`2001`/`2002`（鉴权/权限）；内部不可用 `7002`/`7003`（不泄露内部细节）。
 
 ### 9.2 降级/熔断统计 `GET /api/v1/admin/ai/quality/metrics`（ADMIN-02）
 
-> **实现状态（M2）**：**P1，M2 不实现对外统计查询**；M2 完成指标埋点（§12.2 命名冻结）与低置信数据准备，内部指标接口 §11.9.2 为 P1、字段与本节的响应字段同名同义。
+> **实现状态（M2）**：**P1，M2 不实现对外统计查询**；M2 完成指标埋点（§12.2 命名冻结）与低置信数据准备，内部指标接口 §11.9.2 为 P1、字段与本节的响应字段同名同义。  
+> **实现状态（M3 T3.7/T3.8，v1.5.1）**：**已实现**；OPERATOR/ADMIN 可查，字段与内部 §11.9.2 同名同义。
 
-**Query**：`from`、`to`、`granularity`（`hour`/`day`）。
+**Query**：`from`、`to`（**必填**，ISO-8601 带偏移，闭区间，from ≤ to；缺失/非法 → `1001`）、`granularity`（`hour`/`day`，默认 `day`；**P0 仅契约兼容**——返回单一汇总、不按时间分桶）。
 
-**响应 200**：`chatTotal`、`fallbackCount`、`noCitationCount`、`dashscopeFailureCount`、`circuitOpenCount`、`p95LatencyMs`。
+**响应 200**：`chatTotal`、`fallbackCount`、`noCitationCount`、`dashscopeFailureCount`、`circuitOpenCount`、`p95LatencyMs`，追加 `note`（string，口径说明，只加不删）。
+
+**指标口径（P0 诚实口径，M3 Spec §8 / D-M3-06，响应 `note` 同步返回）**：
+
+| 字段 | 数据源 | 限制 |
+| --- | --- | --- |
+| `fallbackCount` | `low_confidence_queries` 区间计数 | 仅低置信/检索失败兜底落库的 query（非全部兜底场景） |
+| `chatTotal` | Micrometer `ai_chat_total` 计数器 | **自进程启动累计，非历史区间**；含参数校验失败 |
+| `noCitationCount` | 恒 0 | M2 已强制「无引用→兜底」，不存在未引用回答被记录 |
+| `dashscopeFailureCount` | Micrometer `ai_chat_dashscope_failure_total` 计数器 | 答疑 ChatModel 调用失败（异常/超时/熔断短路）；自启动累计；embedding 检索失败不计入 |
+| `circuitOpenCount` | Resilience4j 当前状态采样 | **当前** OPEN 熔断器数量（dashscope-chat/embedding/rerank），非区间累计 |
+| `p95LatencyMs` | Micrometer `ai_chat_latency_seconds` 客户端 P95 | 自启动累计、直方图**近似**分位，非严格区间分位；不可得返回 0（本版已发布 P95 分位，可得） |
+
+> 前端质量台必须展示口径 tooltip；G7 接受「近似指标」而非伪造准确 BI。
+
+**错误**：`1001`（from/to 必填或非法、from>to、granularity 非法）；`2001`/`2002`；内部不可用 `7002`/`7003`（不泄露内部细节）。
 
 ### 9.3 FAQ 新增 `POST /api/v1/admin/ai/faq`（ADMIN-03，OPERATOR/ADMIN）
 
@@ -815,6 +852,18 @@ data: {"confidence":0.82,"fallback":false,"traceId":"..."}
 **请求**：`traceId`、`userId`、`scene`、`candidates[]`（courseId/title/score）。
 
 **响应**：Top-5 重排 + 解释；失败/超时仅丢解释，不返回空推荐（REC-03）。
+
+> **实现状态（M3，v1.5，T3.6；v1.5.2 G5 MAJ-01/02 修复）**：ai-service `recommend` 模块实现；只做 Top-5 重排 + 一句解释，**不新增候选**、不读业务主数据（RED-03）；复用 ChatModel，模型名/温度/解释长度配置化（禁止硬编码）。
+>
+> **请求字段（v1.5 明确，只加不删）**：`traceId`（≤64）、`userId`（>0）、`scene`（HOME/COURSE_DETAIL/LEARNING，非法 → 1001）、`candidates[]`（1–10；元素 `courseId`/`title`/`score`（0–1）/`ruleReason`）。
+>
+> **响应 data（v1.5 明确，只加不删）**：`ranking`（courseId 数组；非空、无重复、只含请求候选、≤Top-5）、`explanation`（一句解释，可空）、`fallback`（是否兜底）。
+>
+> **降级语义**：模型异常/超时/熔断（独立实例 `dashscope-rerank`，failureRate 50%/窗口 20/open 30s，**不重试**）/空输出/非法 JSON/ranking 越界或重复 → **HTTP 200 + 原候选顺序 + `explanation=null` + `fallback=true`**，不抛 5xx；业务侧据此保留规则结果（不空推荐/不 5xx，REC-03）。请求级参数非法仍为 400/1001。
+>
+> **业务侧调用语义（v1.5.2 G5 MAJ-01 修复：异步 + 缓存，主响应不等待）**：业务 `RecommendServiceImpl` 规则召回后**不同步调用本接口**——Redis 解释缓存 miss 时立即返回规则 items 并异步提交一次重排；异步任务使用**有界线程池**（默认 4 线程/队列 64，满则丢弃并 warn）+ Redis SETNX 防抖（默认 10s）+ 后台预算 `async-budget-ms=3000`（超时取消、计入熔断失败、不写缓存）；成功且 ranking 合法（只含候选/无重复/非空）才写缓存（TTL 默认 300s），供同 key 后续请求命中 `explainAvailable=true`；失败/降级只日志、不写缓存、不影响主响应；缓存/Redis 不可用 fail-open 到规则结果。
+>
+> **业务侧熔断（v1.5.2 G5 MAJ-02 修复：慢而成功也可开闸）**：独立手动 CB `aiServiceRecommend`（failureRate 50%/窗口 20/minCalls 10/open 30s，**另配慢调用阈值 1200ms + 慢调用占比 50%**）；异步远程调用超时（3000ms）与慢调用（>1200ms 的成功调用）均计入 CB；CB OPEN 时不再调用 AI（快速降级、不写缓存），open 30s 后 half-open 探测；与答疑 `aiServiceChat` 完全隔离。ai-service 侧 `dashscope-rerank` 实例同样覆盖慢调用阈值 **1200ms/50%**（default 15s 仅适用于答疑，其真实 P95≈10.2s）。
 
 ### 11.3 内部健康 `GET /internal/v1/health`
 
@@ -1088,19 +1137,20 @@ data: {"confidence":0.82,"fallback":false,"traceId":"..."}
 
 **幂等/异步/超时/traceId**：删除为状态幂等（重复调用不改变数据）；同步，read 5s；`X-Trace-Id` 头透传（DELETE 无 body）。
 
-### 11.9 质量数据（P1）
+### 11.9 质量数据（P1；M3 T3.7 已实现）
 
-> **P1**：M2 只完成**数据准备**（`low_confidence_queries` 落库 + 指标埋点，见 `docs/spec/M2-ai-chat.md` §6.5/§8.6），以下内部查询接口**不阻塞 M2 出口**（D-M2-08）；字段与公网 §9.1/§9.2 对齐，供后续质量台直接转发。仅业务单体（INTERNAL，§2 签名）。
+> **P1**：M2 只完成**数据准备**（`low_confidence_queries` 落库 + 指标埋点，见 `docs/spec/M2-ai-chat.md` §6.5/§8.6），以下内部查询接口**不阻塞 M2 出口**（D-M2-08）；字段与公网 §9.1/§9.2 对齐，供后续质量台直接转发。仅业务单体（INTERNAL，§2 签名）。  
+> **实现状态（M3 T3.7，v1.5.1）**：§11.9.1/§11.9.2 **已实现**（ai-service `quality` 包 `QualityController`/`QualityQueryService`/`LowConfidenceQualityRepository`）；公网 §9.1/§9.2 由业务 `AiQualityAdminController` 鉴权后转发本组接口。数据源与近似口径见下两节，响应 `data.note` 返回口径说明（只加不删）。
 
-#### 11.9.1 低置信 query 列表 `GET /internal/v1/quality/low-confidence`（P1）
+#### 11.9.1 低置信 query 列表 `GET /internal/v1/quality/low-confidence`（P1；M3 已实现）
 
-**Query**：`page`（默认 1）、`pageSize`（默认 10，1–100）、`from`/`to`（ISO-8601）、`courseId`（可选）、`fallbackType`（可选，枚举同 §6.1）。
+**Query**：`page`（默认 1）、`pageSize`（默认 10，1–100）、`from`/`to`（ISO-8601 带偏移；按 `created_at` **闭区间**过滤，均可选）、`courseId`（可选，>0）、`fallbackType`（可选，枚举同 §6.1）。深翻页 `page * pageSize ≤ 10000`（§1.5）。
 
 **响应 200 `data`**
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
-| records | array | 低置信记录，按 `id DESC` |
+| records | array | 低置信记录，按 `id DESC`（主键唯一兜底稳定排序） |
 | records[].id | long | 记录 ID |
 | records[].traceId | string | 全链路 ID |
 | records[].userId | long | 提问用户 ID（内部使用，不直接展示） |
@@ -1109,31 +1159,32 @@ data: {"confidence":0.82,"fallback":false,"traceId":"..."}
 | records[].queryPreview | string | 脱敏/截断 ≤200 |
 | records[].topSimilarity | number | 0–1，保留 4 位小数 |
 | records[].fallbackType | string | 枚举同 §6.1（`NONE`/`FAQ`/`OLLAMA`/`HOT_COURSE`/`AI_BUSY`） |
-| records[].createdAt | string | ISO-8601 |
-| page / pageSize / total / totalPages | integer | 分页 |
+| records[].createdAt | string | ISO-8601 带偏移（Asia/Shanghai） |
+| page / pageSize / total / totalPages | integer | 分页（total=0 时 totalPages=0） |
 
 **对齐说明**：§9.1 的 `marked` 为 P1 业务侧人工标记字段（M2 数据模型不含，后续质量台阶段定义），不影响本接口字段；`queryPreview` 只返回脱敏截断值。
 
-**错误**：`1001`；`1002`；`2010`/`2011`/`2012` 内部签名失败。
+**错误**：`1001`（page/pageSize/courseId/fallbackType/from/to 非法、from>to）；`1002`（分页/深翻页非法）；`2010`/`2011`/`2012` 内部签名失败。
 
-**幂等/异步/超时/traceId**：只读幂等；同步，read 5s；`X-Trace-Id` 头必填（GET 无 body）。
+**幂等/异步/超时/traceId**：只读幂等；同步，read 5s；`X-Trace-Id` 头必填（GET 无 body，响应 traceId 与头一致）。
 
-#### 11.9.2 降级/熔断指标 `GET /internal/v1/quality/metrics`（P1）
+#### 11.9.2 降级/熔断指标 `GET /internal/v1/quality/metrics`（P1；M3 已实现）
 
-**Query**：`from`、`to`（必填，ISO-8601）、`granularity`（`hour`/`day`，默认 `day`）。
+**Query**：`from`、`to`（**必填**，ISO-8601 带偏移，闭区间，from ≤ to）、`granularity`（`hour`/`day`，默认 `day`；**P0 仅契约兼容**，返回单一汇总、不按时间分桶）。
 
-**响应 200 `data`**（字段与 §9.2 同名同义）
+**响应 200 `data`**（字段与 §9.2 同名同义，另追加 `note` 口径说明）
 
-| 字段 | 类型 | 说明 |
+| 字段 | 类型 | 说明（数据源/限制，P0 诚实口径） |
 | --- | --- | --- |
-| chatTotal | integer | 答疑总次数 |
-| fallbackCount | integer | 兜底次数 |
-| noCitationCount | integer | 无引用降级次数 |
-| dashscopeFailureCount | integer | DashScope 失败次数 |
-| circuitOpenCount | integer | 熔断打开次数 |
-| p95LatencyMs | integer | 答疑 P95 时延（毫秒） |
+| chatTotal | integer | Micrometer `ai_chat_total` 计数（**自进程启动累计**，含参数校验失败，非区间） |
+| fallbackCount | integer | `low_confidence_queries` 区间计数（仅低置信/检索失败兜底落库的 query） |
+| noCitationCount | integer | **恒 0**：M2 已强制「无引用→兜底」，不存在未引用回答被记录 |
+| dashscopeFailureCount | integer | Micrometer `ai_chat_dashscope_failure_total`（答疑 ChatModel 失败含异常/超时/熔断短路；自启动累计；embedding 检索失败不计入） |
+| circuitOpenCount | integer | 当前 OPEN 状态熔断器数量（**采样快照**，非区间；dashscope-chat/embedding/rerank） |
+| p95LatencyMs | integer | `ai_chat_latency_seconds` 客户端 P95（自启动累计、直方图**近似**；不可得为 0，本版已发布 0.95 分位） |
+| note | string | 上述口径的中文说明（只加不删；前端质量台 tooltip 展示） |
 
-**错误**：`1001`；`2010`/`2011`/`2012` 内部签名失败。
+**错误**：`1001`（from/to 必填或非法、from>to、granularity 非法）；`2010`/`2011`/`2012` 内部签名失败。
 
 **幂等/异步/超时/traceId**：只读幂等；同步，read 5s；`X-Trace-Id` 头必填（GET 无 body）。
 
@@ -1160,8 +1211,12 @@ data: {"confidence":0.82,"fallback":false,"traceId":"..."}
 | `rag_search_latency_seconds`   | histogram | `course_id`                |
 | `order_create_total`           | counter   | `status`                   |
 | `http_server_requests_seconds` | histogram | 框架默认                       |
+| `ai_chat_latency_seconds`（M2 已有，v1.5.1 增强） | timer | 无；v1.5.1 起发布 `publishPercentiles(0.95)` 客户端 P95（质量台 §11.9.2 数据源） |
+| `ai_chat_total`（v1.5.1 新增） | counter   | 无；答疑进入计数（含参数校验失败），自启动累计（质量台 §11.9.2 `chatTotal`） |
+| `ai_chat_dashscope_failure_total`（v1.5.1 新增） | counter | 无；答疑 ChatModel 失败计数（异常/超时/熔断短路），自启动累计（质量台 §11.9.2 `dashscopeFailureCount`） |
 
-> 指标接入为可选（PRD 4.1），但命名与语义在此冻结，避免后续漂移。
+> 指标接入为可选（PRD 4.1），但命名与语义在此冻结，避免后续漂移。  
+> **v1.5.1 说明（M3 T3.7）**：上述 `ai_chat_*` 指标由 ai-service `AiChatMetrics` 注册（`ChatService.chat` 统一打点：进入 +1、模型失败 +1、finally 记时延）；质量台 §11.9.2 的 `circuitOpenCount` 直接对 Resilience4j `CircuitBreakerRegistry` 做 OPEN 状态采样，不新增 gauge；`p95LatencyMs` 读取 timer 的客户端 0.95 分位（直方图近似、自启动累计，非严格区间分位）。未新增/修改既有指标语义，仅追加。
 
 ---
 
@@ -1245,7 +1300,7 @@ data: {"confidence":0.82,"fallback":false,"traceId":"..."}
 
 ## 16. 契约测试要求
 
-- **单一事实源**：OpenAPI 3.1 文件入仓（`docs/openapi/v1.yaml`），CI 校验 Markdown 与 OpenAPI 一致（字段名、必填、枚举）。**内部接口 `/internal/v1/**`（§11）不进入 OpenAPI**，字段以本文档 §11 为事实源；`docs/openapi/v1.yaml` 当前保持 v1.3.1，v1.4.0（补 M2 公网 §7.1 paths）待 T2.9 统一同步，内部接口不参与一致性校验。
+- **单一事实源**：OpenAPI 3.1 文件入仓（`docs/openapi/v1.yaml`），CI 校验 Markdown 与 OpenAPI 一致（字段名、必填、枚举）。**内部接口 `/internal/v1/**`（§11）不进入 OpenAPI**，字段以本文档 §11 为事实源；`docs/openapi/v1.yaml` 当前 **v1.5.1**（v1.4.0 已补 M2 公网 AI/RAG/FAQ paths；v1.5.0 补 M3 公网 `GET /api/v1/recommendations`、`POST /api/v1/recommendations/events`；v1.5.1 补 M3 公网 `GET /api/v1/admin/ai/quality/low-confidence`、`GET /api/v1/admin/ai/quality/metrics`），`OpenApiConsistencyTest` 双向校验保持绿；内部接口不参与一致性校验。
 - **每个接口最少用例**：1 正常、1 参数错误（校验 errors[]）、1 权限错误（401/403）。
 - **重点接口额外用例**：下单幂等冲突（4001/4003）、支付回调重复（幂等）、AI 降级（7002 → fallback 响应）、内部签名失败（2010/2011）、SSE 正常帧序与 error 帧。
 - **学习模块额外用例（v1.2）**：进度重复/乱序上报幂等（只前进不后退）、并发完成只计一次、完成状态服务端推导且不可逆、未开通 3003、选课并发幂等、画像 outbox 重放不重复计数、进度上报限流 429/6001。
@@ -1257,6 +1312,10 @@ data: {"confidence":0.82,"fallback":false,"traceId":"..."}
   - **检索过滤（AC-M2-04）**：跨课程不可见；`onShelfOnly=true` 过滤下架课程；文档删除后 T+1min、课程下架后 T+5min 检索不可返回（§17.4）。
   - **FAQ 兜底（AC-M2-02）**：课程级优先→全局回退；无 FAQ → "未找到可靠内容"；`low_confidence_queries` 落库（`traceId`/`queryHash`/`topSimilarity`/`fallbackType`）；同 query 短时重复命中 Redis 低置信缓存（AC-M2-06）。
   - **业务降级（AC-M2-08）**：ai-service 关闭 → `/api/v1/ai/chat` 返回 `200` + fallback（`AI_BUSY`/热门课程），不抛 `5xx`；traceId 业务→内部接口→日志可串联。
+- **M3 推荐用例（v1.5，见 §7/§11.2）**：推荐列表鉴权（401/2001）、scene/limit 参数校验与 >10 收敛、COURSE_DETAIL 缺 courseId 1001、排除已开通/已购/当前课程、无候选返回空数组 + `fallback=true` 不 5xx；LLM 成功重排（ranking 合法）与失败/超时/熔断降级（items 非空、`fallback=true`、`explainAvailable=false`，600ms 预算）；埋点单批 ≤100、scene/event 枚举校验、eventId 幂等（重复 accepted/duplicated 正确、并发同 eventId 只落 1 条）、clientTs 容忍；内部重排参数 1001 与签名 2010/2011/2012。
+- **M3 质量台用例（v1.5.1，见 §9/§11.9）**：
+  - **公网（业务 MockMvc）**：低置信列表 200（records 字段透传 + 分页）、筛选参数完整转发（from/to/courseId/fallbackType/page/pageSize）、默认分页（1/10）、参数 1001/1002、指标 6 字段 + `note` 口径、granularity 缺省 day、OPERATOR/ADMIN 可查 / TEACHER 403/2002 / 未登录 401/2001、内部不可用 503/7002·7003（不泄露内部细节）。
+  - **内部（ai-service 签名 MockMvc + 真实 PG）**：低置信分页/排序 `id DESC`、courseId·fallbackType·from·to 过滤、ISO-8601 与 4 位小数、参数 1001/深翻页 1002、未签名 2010；指标字段与诚实口径（`fallbackCount` 区间计数、计数器增量、`noCitationCount=0`、`circuitOpenCount` 熔断 OPEN 采样、p95 可读、`note` 说明）；`ChatService` 打点（`ai_chat_total` 进入 +1、`ai_chat_dashscope_failure_total` 仅模型失败 +1）；新增查询附 `EXPLAIN`。
 - **降级链路测试**：模拟 DashScope 超时 → 熔断计数增加 → 返回 `fallbackType=OLLAMA/FAQ` → traceId 可串联（AI-05 证据）。
 - **禁止 H2 冒充**：Testcontainers 真实 MySQL/PG/Redis；禁止 `-DskipTests`。
 
@@ -1347,6 +1406,9 @@ Markdown 中字段表与 OpenAPI 对应；CI 做一致性校验，避免漂移�
 | v1.3 | 2026-12-02 | **回填 M1.6 + 增量 M1.8**：§3.5 资料/用户名/邮箱/密码修改、§3.7 角色变更、§4.6 课程预览文档与免费试看、§4.7 章节/课时管理（CRUD/排序/软删除 force）、§4.8 课程销售统计、§19.9 学生学习进度（教师端）、§19.10 学习全量文档；同步 §13 审计 action 清单、§15 权限矩阵（含 D-L-17 购买权限）、§16 测试要求、§17.3 枚举（FileBizType/EntitlementSource）、§17.5 文件上传实际口径；学习模块 OpenAPI 草案已合并入 `v1.yaml`（v1.3.0）并删除草案文件 | 回填 + 增量 |
 | v1.3.1 | 2026-12-02 | **M1.8 G5 修复轮语义修订（D-L-18～22）**：§4.2 服务端裁剪非试看章节 videoUrl（教师本人/管理员全量，已开通学生走 §19.4）；§4.7.2/§4.7.3 videoUrl ≤1024 + `http(s)` 校验；§4.7.4 排序去重/≤200/批量更新；§4.7.5 章节数统计口径（当前未删除章节，软删不误完成）；§4.8 销量口径（paid=当前 PAID，refunded=REFUNDED）；§17.5 WebM EBML 魔数 + 视频流式上传；§19.2 支付自动开通 REQUIRES_NEW 语义；§19.4 学习详情返回全量 videoUrl 且课程级统计按当前章节；§19.9 学生进度统计口径 + 非法 status 1001。路径/字段/枚举不变（OpenAPI v1.3.1） | 修复修订 |
 | v1.4 | 2026-12-02 | **M2 AI 答疑契约增量（内部接口）**：新增 §11.4 文档入库（异步、`documentId+contentHash` 严格幂等、version+1/旧版 SUPERSEDED）、§11.5 入库任务状态、§11.6 检索调试（topK/efSearch/onShelfOnly 过滤）、§11.7 文档删除/课程上下架状态同步（T+1min/T+5min SLO）、§11.8 FAQ（低置信兜底查询：课程级→全局 + 运营维护）、§11.9 质量数据（P1）；§11 新增内部接口通用约定（统一 `200`+§1.2 包裹、`X-Trace-Id`、超时/重试、内部与公网边界），§11.3 健康补充 `postgres.pgvector`/`redis`/`dashscope.configured` 组件字段（只加不删，保留 `pgvector` 兼容字段）；§6.1/§6.2/§6.3、§8.1–§8.5、§9.1–§9.4 增加 **M2 实现状态** 标注（§6.1 非流式 P0 实现、§6.2/§6.3 P1；§8.1–§8.5 P0 内部转发 ai-service；§9.1/§9.2 P1 数据准备、§9.3/§9.4 FAQ P0 子集）；§14 明确不新增错误码；§16 补 M2 内部接口契约测试；§20 原则补"内部接口全部签名"。**无 breaking change**：公网路径/字段/枚举/错误码集合不变；内部接口不进入 OpenAPI；`docs/openapi/v1.yaml` 同步 **v1.4.0**（T2.9 新增公网 `POST /api/v1/ai/chat`，非流式）；T2.4 回填「回退重新激活 / 重启恢复 / 并发自动版本」实现语义（无 breaking） | 增量（内部/公网 AI 答疑） |
+| v1.5 | 2026-12-04 | **M3 推荐模块 + 内部重排实现状态回填（T3.0–T3.6）**：§7 新增 M3 实现状态与口径（冷启动 `0.55 tag + 0.25 major + 0.20 hot`、行为相似 `0.5 tagOverlap + 0.3 category + 0.2 tagWeight`、稳定排序、排除已开通/当前/下架、LLM 600ms 预算 + 独立熔断 `aiServiceRecommend`、失败只丢解释不空推荐；`reasonType` 实际只用 RULE_TAG/RULE_HOT/SIMILAR_COURSE，LLM 解释只经 `explainText`）；§7.1 补 limit/scene/courseId 参数口径；§7.2 补 `recommend_events`（V12）eventId 唯一幂等/单批 ≤100/时间容忍/写失败只日志；§11.2 补内部重排实现状态、请求字段（candidates 含 `ruleReason`）、响应字段（`ranking`/`explanation`/`fallback`）与 200 兜底语义、独立 CB `dashscope-rerank`。**无 breaking change**：公网新增 M3 已冻结的 `GET /api/v1/recommendations`、`POST /api/v1/recommendations/events` 实现（路径/字段/枚举不变、未新增错误码）；`docs/openapi/v1.yaml` 同步 **v1.5.0**；内部接口 `/internal/v1/recommend/rerank` 不进入 OpenAPI；质量台/FAQ 运营（§9）由 T3.7/T3.8 后续补充 | 增量（推荐/埋点/内部重排） |
+| v1.5.1 | 2026-12-04 | **M3 质量台实现与口径回填（T3.7/T3.8）**：§9.1/§9.2 标注已实现（业务 `AiQualityAdminController` 仅 OPERATOR/ADMIN，鉴权后转发内部 §11.9；不新增「加入 FAQ」接口，复用 M2 §9.3 组合）；§9.1 补响应分页结构与 records 字段口径（按 `id DESC`、`queryPreview` 脱敏截断、`marked` 仍为 P1 未实现）；§9.2 补 **P0 诚实口径表**（`fallbackCount`=`low_confidence_queries` 区间计数；`chatTotal`/`dashscopeFailureCount` 自启动累计计数器；`noCitationCount` 恒 0；`circuitOpenCount` 快照采样；`p95LatencyMs` 直方图近似）与新增 `note` 字段；§11.9.1/§11.9.2 标注 M3 实现并补数据源、错误码与 ISO-8601/深翻页约束；§12.2 追加 `ai_chat_total`、`ai_chat_dashscope_failure_total` 计数器与 `ai_chat_latency_seconds` P95 分位说明（ChatService 打点）；§16 补 M3 质量台契约用例。**无 breaking change**：公网新增 2 条已冻结质量台路径（OpenAPI **v1.5.1**），既有路径/字段/枚举不变，**未新增错误码**；内部 `/internal/v1/quality/**` 不进入 OpenAPI | 增量（质量台） |
+| v1.5.2 | 2026-12-04 | **M3 G5 MAJ-01/02 修复轮语义修订**：§7/§7.1 推荐 LLM 解释改为**异步 + Redis 缓存**（主响应不等待 LLM；首次缓存 miss 返回规则 items 且 `explainAvailable=false/fallback=false`；后台异步重排成功后写缓存、同参数后续请求 `explainAvailable=true` + `explainText`；`fallback` 收窄为无候选/空结果兜底；Redis 不可用 fail-open）；§11.2 内部重排补业务侧异步调用语义（有界线程池 + SETNX 防抖 + 异步预算 3000ms + 成功才写缓存）与熔断语义（独立 CB `aiServiceRecommend` 慢调用阈值 **1200ms/50%**、超时/慢调用计入 CB、OPEN 跳过 AI 调用；ai-service `dashscope-rerank` 慢调用阈值由 default 15s 收紧为 **1200ms/50%**，答疑 `dashscope-chat` 保持 15s）。**无 breaking change**：公网/内部字段、枚举、错误码均不变（OpenAPI **v1.5.2** 仅版本与描述更新；推荐路径/响应结构不变） | 修复修订 |
 
 ---
 

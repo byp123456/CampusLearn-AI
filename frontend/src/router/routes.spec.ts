@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { RouteRecordRaw } from 'vue-router'
 
+import type { Role } from '@/api/types'
+import { resolveRouteAccess } from './guard'
 import { routes } from './routes'
 
 function childRoutes(): RouteRecordRaw[] {
@@ -95,4 +97,56 @@ describe('路由角色声明（F6–F9 / AC-FE-09）', () => {
   })
 })
 
+describe('AI 运营路由（M3 T3.10：质量台 / FAQ）', () => {
+  function auth(role: Role, isAuthenticated = true) {
+    return { isAuthenticated, role }
+  }
+
+  it('/admin/ai/quality、/admin/ai/faq：需要登录、仅 OPERATOR/ADMIN、懒加载组件', async () => {
+    const cases = [
+      {
+        name: 'admin-ai-quality',
+        path: 'admin/ai/quality',
+        title: 'AI 质量台',
+        componentName: 'AdminAiQualityView'
+      },
+      { name: 'admin-ai-faq', path: 'admin/ai/faq', title: 'FAQ 管理', componentName: 'AdminAiFaqView' }
+    ]
+
+    for (const item of cases) {
+      const route = routeByName(item.name)
+      expect(route, `${item.name} 路由缺失`).toBeTruthy()
+      expect(route?.path).toBe(item.path)
+      expect(route?.meta?.requiresAuth).toBe(true)
+      expect(route?.meta?.roles).toEqual(['OPERATOR', 'ADMIN'])
+      expect(route?.meta?.title).toBe(item.title)
+      expect(typeof route?.component).toBe('function')
+
+      const loader = route?.component as () => Promise<{
+        default: { __name?: string; name?: string }
+      }>
+      const componentModule = await loader()
+      expect(componentModule.default.__name ?? componentModule.default.name).toBe(item.componentName)
+    }
+  })
+
+  it('权限矩阵：OPERATOR/ADMIN 放行；STUDENT/TEACHER/GUEST 被拒', () => {
+    for (const name of ['admin-ai-quality', 'admin-ai-faq']) {
+      const route = routeByName(name)
+      const meta = route?.meta ?? {}
+      const fullPath = `/${route?.path ?? ''}`
+
+      for (const role of ['OPERATOR', 'ADMIN'] as const) {
+        expect(resolveRouteAccess({ fullPath, meta }, auth(role)), `${role} 应可访问 ${fullPath}`).toBe(true)
+      }
+      for (const role of ['STUDENT', 'TEACHER'] as const) {
+        expect(resolveRouteAccess({ fullPath, meta }, auth(role))).toEqual({ path: '/403' })
+      }
+      expect(resolveRouteAccess({ fullPath, meta }, auth('GUEST', false))).toEqual({
+        path: '/login',
+        query: { redirect: fullPath }
+      })
+    }
+  })
+})
 

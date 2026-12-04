@@ -8,6 +8,7 @@ import { fetchCourses } from '@/api/course'
 import { PAGE_DEPTH_LIMIT, type CourseSummary, type PageResult } from '@/api/types'
 import { DIFFICULTY_OPTIONS, SORT_OPTIONS } from '@/config/courseOptions'
 import { notifyWarning } from '@/utils/feedback'
+import RecommendSection from '@/components/recommend/RecommendSection.vue'
 import CourseCard from './components/CourseCard.vue'
 import {
   buildCourseApiParams,
@@ -141,6 +142,9 @@ watch(
         </div>
       </div>
     </section>
+
+    <!-- M3 T3.9：登录用户「为你推荐」（scene=HOME，limit 5）。未登录/失败/空结果组件自身静默不渲染。 -->
+    <RecommendSection scene="HOME" :limit="5" />
 
     <el-form class="filter-panel surface" :model="state" label-position="top" @submit.prevent="applyFilters">
       <div class="filter-grid">

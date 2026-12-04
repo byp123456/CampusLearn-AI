@@ -16,7 +16,7 @@ AI 增强的在线教育/校园服务平台。架构为**模块化单体 + 独�
 | 学习 `learning` | ✅ 已实现（M1.7） | 选课/开通、章节进度幂等、学习记录、完成状态、学习行为画像（outbox） |
 | 教师学习管理（M1.8） | ✅ 编码/G4 r2/G5 r2/G6 完成；G7 跳过待追认 | 章节 CRUD/排序/软删 `force`、试看/视频、学生学习进度、销量/学习人数 |
 | AI 答疑 `ai-service`（M2） | ✅ 编码完成，G4 r2 / G5 r2 / G6 通过，待 G7 | RAG 入库/检索/引用/置信度/兜底 + 低置信缓存/质量数据 + Resilience4j 韧性 + admin RAG/FAQ API + 对话流 `/ai` 页；评测 P 引用 100% / N 兜底 100% / E2E 5/5 |
-| 推荐与质量运营（M3） | ⏳ 未开始 | 冷启动推荐、Top-5 重排解释、AI 质量台、教师答疑/审核状态机（学习画像数据已就绪） |
+| 推荐与质量运营（M3） | 🚧 G4 r2/G5 r2 通过、G6 门禁通过，待 G7 | 冷启动推荐、行为相似、异步 LLM 解释、埋点、AI 质量台/FAQ 运营（业务 558 / ai 319 / 前端 491 tests；E2E 8/8） |
 | 运营后台 `admin` | 🚧 基础 API 已有，UI 部分 P1 | 用户/订单/课程/审计（M1）；RAG/FAQ 管理 API（M2）；质量台/FAQ 管理 UI 未做 |
 
 ## 技术栈（版本锁定，见 `AGENTS.md` §2）
@@ -97,6 +97,7 @@ java -jar campuslearn-core\target\campuslearn-core-0.1.0-SNAPSHOT.jar --spring.p
 - 需求规格：[CampusLearn_AI_PRD.md](CampusLearn_AI_PRD.md)（v1.1；学习/教师学习管理见 §4.3 / §6.9 / §6.10）
 - 接口契约：[Implements.md](Implements.md)（v1.3.1）· OpenAPI：[docs/openapi/v1.yaml](docs/openapi/v1.yaml)（v1.3.1）
 - 学习模块 Spec / 计划：[docs/spec/M1.7-learning.md](docs/spec/M1.7-learning.md) · [docs/plan/M1.7-tdd.md](docs/plan/M1.7-tdd.md)
+- M3 推荐与运营 Spec / 计划：[docs/spec/M3-recommend.md](docs/spec/M3-recommend.md) · [docs/plan/M3-tdd.md](docs/plan/M3-tdd.md)（待 G1）
 - **M2 AI 答疑 Spec / 计划 / 评测集**：[docs/spec/M2-ai-chat.md](docs/spec/M2-ai-chat.md) · [docs/plan/M2-tdd.md](docs/plan/M2-tdd.md) · [docs/spec/M2-eval-set.md](docs/spec/M2-eval-set.md)（待 G1 审批）
 - 教师学习管理 Spec / 计划：[docs/spec/M1.8-teacher-learning.md](docs/spec/M1.8-teacher-learning.md) · [docs/plan/M1.8-tdd.md](docs/plan/M1.8-tdd.md)
 - M2 AI 答疑 Spec / 计划 / 评测门禁：[docs/spec/M2-ai-chat.md](docs/spec/M2-ai-chat.md) · [docs/plan/M2-tdd.md](docs/plan/M2-tdd.md) · [docs/evidence/M2-gate.md](docs/evidence/M2-gate.md) · [docs/evidence/M2-g7-checklist.md](docs/evidence/M2-g7-checklist.md)

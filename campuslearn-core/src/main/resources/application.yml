@@ -152,6 +152,46 @@ app:
         slow-call-duration-ms: ${AI_CHAT_CB_SLOW_CALL_MS:15000}
         slow-call-rate-threshold: ${AI_CHAT_CB_SLOW_CALL_RATE:50}
         permitted-calls-in-half-open-state: ${AI_CHAT_CB_HALF_OPEN_CALLS:3}
+    # M3 T3.6 + G5 MAJ-01/02 修复：推荐 LLM 重排异步 + 解释缓存（Implements.md v1.5.2 §7.1/§11.2；
+    # M3 Spec §7.1/§7.3；D-M3-04 v1.5.2 异步缓存语义）
+    # - 主响应不等待 LLM：GET /recommendations 只做规则召回 + 读 Redis 解释缓存，立即返回；
+    # - 首次 explainAvailable=false/fallback=false；后台异步重排成功后写缓存，后续请求命中 explainAvailable=true；
+    # - 异步预算默认 3000ms（后台，不阻塞主响应），超时计入独立熔断失败并放弃写缓存；
+    # - 独立熔断 aiServiceRecommend（与答疑 aiServiceChat 互不影响）：failureRate 50%/窗口 20/open 30s
+    #   + 慢调用阈值 3000ms/占比 50%（G5 r2 NEW-MAJ-01 校准：真实重排实测 1852–2248ms，旧值 1200ms
+    #   低于真实延迟，10 次 minCalls 后慢调用率 100% → CB 稳态 OPEN、解释缓存长期冷；3000ms 与异步
+    #   预算对齐且高于真实 P95，慢调用只兜住 >3s 的异常慢响应，超时仍在预算处计入 CB 失败）；
+    # - 不重试；失败只丢解释，items 仍非空（不空推荐/不 5xx）；Redis 不可用 fail-open 到规则结果。
+    recommend:
+      enabled: ${AI_RECOMMEND_ENABLED:true}
+      async-budget-ms: ${AI_RECOMMEND_ASYNC_BUDGET_MS:3000}
+      max-candidates: ${AI_RECOMMEND_MAX_CANDIDATES:10}
+      # 解释缓存 TTL（key=userId/scene/courseId/items 摘要）与同 key 异步防抖 TTL
+      explain-cache-ttl-seconds: ${AI_RECOMMEND_EXPLAIN_CACHE_TTL_SECONDS:300}
+      dedupe-seconds: ${AI_RECOMMEND_DEDUPE_SECONDS:10}
+      # 异步重排有界执行器（满则丢弃并 warn，绝不回压主响应）
+      async-executor:
+        pool-size: ${AI_RECOMMEND_POOL_SIZE:4}
+        queue-capacity: ${AI_RECOMMEND_QUEUE_CAPACITY:64}
+      circuit-breaker:
+        failure-rate-threshold: ${AI_RECOMMEND_CB_FAILURE_RATE:50}
+        sliding-window-size: ${AI_RECOMMEND_CB_SLIDING_WINDOW:20}
+        minimum-number-of-calls: ${AI_RECOMMEND_CB_MIN_CALLS:10}
+        open-state-seconds: ${AI_RECOMMEND_CB_OPEN_STATE_SECONDS:30}
+        slow-call-duration-ms: ${AI_RECOMMEND_CB_SLOW_CALL_MS:3000}
+        slow-call-rate-threshold: ${AI_RECOMMEND_CB_SLOW_CALL_RATE:50}
+        permitted-calls-in-half-open-state: ${AI_RECOMMEND_CB_HALF_OPEN_CALLS:3}
+  # M3 T3.1/T3.4：推荐模块业务参数（Implements.md v1.5 §7.1；D-M3-02/03/04）
+  recommend:
+    # 契约 §7.1：默认 5 条、上限 10（超过上限收敛为 10）
+    default-limit: ${RECOMMEND_DEFAULT_LIMIT:5}
+    max-limit: ${RECOMMEND_MAX_LIMIT:10}
+    # 候选池 = limit × 倍数（给标签/专业/相似打分留选择空间；服务端另有硬上限 100）
+    candidate-multiplier: ${RECOMMEND_CANDIDATE_MULTIPLIER:3}
+    # 排除已开通课程时最多查询的学习档案数（LearningAccessApi 硬上限 200）
+    max-accessible-courses: ${RECOMMEND_MAX_ACCESSIBLE_COURSES:200}
+    # 行为相似最多使用的画像最近学习课程数（批量查询，避免请求/查询膨胀）
+    max-recent-courses: ${RECOMMEND_MAX_RECENT_COURSES:10}
 
 logging:
   level:

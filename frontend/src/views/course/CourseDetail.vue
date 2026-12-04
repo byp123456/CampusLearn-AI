@@ -20,6 +20,7 @@ import { canPreviewInBrowser, fileKind, fileKindLabel, formatFileSize } from '@/
 import { notifyError, notifyInfo, notifySuccess, notifyWarning } from '@/utils/feedback'
 import { describeLearningError } from '@/utils/learningErrors'
 import { formatPrice } from '@/utils/money'
+import RecommendSection from '@/components/recommend/RecommendSection.vue'
 
 interface DetailError {
   title: string
@@ -596,6 +597,10 @@ watch(courseId, () => void load(), { immediate: true })
           </div>
         </aside>
       </div>
+
+      <!-- M3 T3.9：底部「相关课程」（scene=COURSE_DETAIL，courseId=当前课程，limit 5）。
+           未登录/失败/空结果组件自身静默不渲染，不改变详情页既有布局。 -->
+      <RecommendSection scene="COURSE_DETAIL" :course-id="course.courseId" :limit="5" />
     </template>
   </div>
 </template>

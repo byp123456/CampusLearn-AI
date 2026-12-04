@@ -24,6 +24,12 @@ const ORDER_ROLES: Role[] = ['STUDENT', 'TEACHER', 'OPERATOR', 'ADMIN']
 const AI_ROLES: Role[] = ['STUDENT', 'TEACHER', 'OPERATOR', 'ADMIN']
 /** 学习模块（M1.7）：登录用户本人均可学习（含教师/运营/管理员本人）。 */
 const LEARNING_ROLES: Role[] = ['STUDENT', 'TEACHER', 'OPERATOR', 'ADMIN']
+/**
+ * AI 运营（M3 T3.10，契约 §9 FAQ 与质量台）：仅 OPERATOR/ADMIN。
+ *
+ * 注意与课程管理 `ADMIN_ROLES`（含 TEACHER）不同：质量台/FAQ 是运营职责，教师不可见。
+ */
+const AI_ADMIN_ROLES: Role[] = ['OPERATOR', 'ADMIN']
 
 /**
  * 路由表（F2 底座 + F3–F9 页面）。
@@ -138,6 +144,18 @@ export const routes: RouteRecordRaw[] = [
         name: 'admin-audit',
         component: () => import('@/views/admin/audit/AdminAuditLog.vue'),
         meta: { title: '审计日志', requiresAuth: true, roles: ['ADMIN'] }
+      },
+      {
+        path: 'admin/ai/quality',
+        name: 'admin-ai-quality',
+        component: () => import('@/views/admin/ai/AdminAiQualityView.vue'),
+        meta: { title: 'AI 质量台', requiresAuth: true, roles: AI_ADMIN_ROLES }
+      },
+      {
+        path: 'admin/ai/faq',
+        name: 'admin-ai-faq',
+        component: () => import('@/views/admin/ai/AdminAiFaqView.vue'),
+        meta: { title: 'FAQ 管理', requiresAuth: true, roles: AI_ADMIN_ROLES }
       }
     ]
   },

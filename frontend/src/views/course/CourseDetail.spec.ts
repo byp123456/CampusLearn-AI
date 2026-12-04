@@ -6,6 +6,7 @@ import { defineComponent, h } from 'vue'
 import type { InternalAxiosRequestConfig } from 'axios'
 
 import { http } from '@/api/http'
+import { saveSession } from '@/utils/token'
 import CourseDetail from './CourseDetail.vue'
 
 const originalAdapter = http.defaults.adapter
@@ -47,13 +48,55 @@ const DOCUMENTS = [
 
 const Empty = defineComponent({ render: () => h('div') })
 
-function stubApi(): void {
+interface RecordedRequest {
+  url?: string
+  method?: string
+  params?: Record<string, unknown>
+}
+
+const RELATED_RECOMMENDATIONS = {
+  items: [
+    {
+      courseId: 20001,
+      title: 'Java 后端实战（不应出现于推荐）',
+      coverUrl: null,
+      priceCent: 9900,
+      reason: '当前课程',
+      reasonType: 'RULE_HOT',
+      score: 0.9
+    },
+    {
+      courseId: 20002,
+      title: 'MySQL 性能优化',
+      coverUrl: null,
+      priceCent: 12900,
+      reason: '与你关注的标签「Java、MySQL」匹配',
+      reasonType: 'RULE_TAG',
+      score: 0.7
+    }
+  ],
+  explainText: '由 AI 生成，仅供学习参考',
+  explainAvailable: true,
+  fallback: false
+}
+
+function stubApi(options: { recommendations?: unknown } = {}): RecordedRequest[] {
+  const requests: RecordedRequest[] = []
   http.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+    requests.push({
+      url: config.url,
+      method: (config.method ?? 'get').toLowerCase(),
+      params: config.params as Record<string, unknown> | undefined
+    })
     let data: unknown
     if (config.url === '/courses/20001') {
       data = COURSE
     } else if (config.url === '/courses/20001/documents') {
       data = DOCUMENTS
+    } else if (config.url === '/recommendations') {
+      data = options.recommendations ?? { items: [], explainAvailable: false, fallback: true }
+    } else if (config.url === '/recommendations/events') {
+      data = { ack: true, accepted: 1, duplicated: 0 }
     } else {
       throw Object.assign(new Error('unexpected url'), {
         isAxiosError: true,
@@ -75,10 +118,20 @@ function stubApi(): void {
       config
     }
   }
+  return requests
+}
+
+function loginAsStudent(): void {
+  saveSession({
+    token: 'token-student',
+    expiresAt: Date.now() + 600_000,
+    user: { userId: 10001, nickname: '学生', role: 'STUDENT' }
+  })
 }
 
 afterEach(() => {
   http.defaults.adapter = originalAdapter
+  window.localStorage.clear()
 })
 
 describe('课程详情：预览文档列表（M1.6）', () => {
@@ -150,6 +203,46 @@ describe('课程详情：预览文档列表（M1.6）', () => {
     await flushPromises()
 
     expect(wrapper.find('[data-test="course-documents"]').exists()).toBe(false)
+
+    wrapper.unmount()
+  })
+
+  it('登录用户：底部展示「相关课程」（scene=COURSE_DETAIL，当前课程被剔除）', async () => {
+    loginAsStudent()
+    const requests = stubApi({ recommendations: RELATED_RECOMMENDATIONS })
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/courses', name: 'courses', component: Empty },
+        { path: '/courses/:id', name: 'course-detail', component: CourseDetail },
+        { path: '/checkout/:courseId', name: 'checkout', component: Empty },
+        { path: '/login', name: 'login', component: Empty }
+      ]
+    })
+    await router.push('/courses/20001')
+    await router.isReady()
+
+    const wrapper = mount(CourseDetail, {
+      global: { plugins: [createPinia(), router] },
+      attachTo: document.body
+    })
+    await flushPromises()
+    await flushPromises()
+    await flushPromises()
+
+    const request = requests.find((item) => item.url === '/recommendations')
+    expect(request?.method).toBe('get')
+    expect(request?.params).toEqual({ scene: 'COURSE_DETAIL', courseId: 20001, limit: 5 })
+
+    const section = wrapper.find('[data-test="recommend-section"]')
+    expect(section.exists()).toBe(true)
+    expect(section.text()).toContain('相关课程')
+    expect(section.text()).toContain('MySQL 性能优化')
+    // 后端/前端双重防御：当前课程不出现在相关课程中
+    expect(section.text()).not.toContain('不应出现于推荐')
+    // 既有详情页内容不受推荐区块影响
+    expect(wrapper.text()).toContain('课程章节')
+    expect(requests.some((item) => item.url === '/recommendations/events')).toBe(true)
 
     wrapper.unmount()
   })

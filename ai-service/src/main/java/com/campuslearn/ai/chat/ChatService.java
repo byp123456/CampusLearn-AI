@@ -109,6 +109,9 @@ public class ChatService {
      * @throws BizException {@code 1001} 参数非法（不触发缓存/检索/模型）
      */
     public ChatAnswerResponse chat(ChatRequest request) {
+        // M3 T3.7 质量台 §11.9.2：chatTotal 计数口径为「进入 chat 的次数」（含参数校验失败；
+        // 自进程启动累计，非区间计数），故在参数校验前打点。
+        aiChatMetrics.recordChat();
         long startNanos = System.nanoTime();
         try {
             return doChat(request, startNanos);
@@ -203,6 +206,9 @@ public class ChatService {
                     () -> chatModel.call(promptBuilder.build(question, inScope, model)));
             answer = extractAnswer(response);
         } catch (RuntimeException e) {
+            // M3 T3.7 质量台 §11.9.2：dashscopeFailureCount = 答疑链路 ChatModel 调用失败次数
+            //（异常/超时/熔断短路；空答案与无引用不计入；自启动累计）。
+            aiChatMetrics.recordDashscopeFailure();
             log.warn("chat model call failed, fallback traceId={} queryHash={} topK={} threshold={} topSimilarity={} circuitState={} latencyMs={} error={}",
                     traceId, queryHash, topK, threshold, top1,
                     aiResilience.chatState().name(), elapsedMillis(startNanos),

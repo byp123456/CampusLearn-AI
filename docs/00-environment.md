@@ -89,6 +89,7 @@ cd frontend && npm ci && npm run build   # 前端
 - DSH 文件策略：用户已于 2026-12-02 开放 **danger-full-access**，Maven 本地仓库 `D:\JAVA\apache-maven-3.9.9\repository` 可写；M2 首批依赖已预取（见 §6.1）。若后续会话切回 `workspace-write`，新增依赖下载/构建会再次 `AccessDenied`，需重新放宽或先在有权限终端预热。
 - Windows Schannel 系工具（`git`、`curl.exe`、.NET `Invoke-WebRequest`）在本会话仍不可靠（`SEC_E_NO_CREDENTIALS`），不要用于 `git clone`/下载二进制；**Java 自带 truststore，HTTPS 正常**（DashScope 实测 200），Maven 下载走 Java。
 - Ollama 已安装（`D:\ollama`）但沙箱内启动失败（AppData 日志写入被拒）；作为**可选 fallback**（P1 profile），不阻塞 M2。
+- **2026-12-04 本地端口事实**：8080/8081 被用户 IntelliJ 启动的实例占用（非本项目脚本进程）；M3 E2E 使用业务 18080 / ai-service **18081** 完成，全程未触碰 8080/8081。后续本地验证优先使用备用端口或先确认占用者。
 
 ## 3. 已拍板的工程决策
 

@@ -13,12 +13,18 @@ import com.campuslearn.ai.dto.FaqListResult;
 import com.campuslearn.ai.dto.FaqPageResult;
 import com.campuslearn.ai.dto.FaqUpdateCommand;
 import com.campuslearn.ai.dto.FaqUpdatedResult;
+import com.campuslearn.ai.dto.LowConfidenceQueryCommand;
+import com.campuslearn.ai.dto.LowConfidenceQueryPageResult;
+import com.campuslearn.ai.dto.QualityMetricsCommand;
+import com.campuslearn.ai.dto.QualityMetricsResult;
 import com.campuslearn.ai.dto.RagDocumentDeleteResult;
 import com.campuslearn.ai.dto.RagIngestCommand;
 import com.campuslearn.ai.dto.RagIngestResult;
 import com.campuslearn.ai.dto.RagIngestTask;
 import com.campuslearn.ai.dto.RagSearchCommand;
 import com.campuslearn.ai.dto.RagSearchResult;
+import com.campuslearn.ai.dto.RecommendRerankCommand;
+import com.campuslearn.ai.dto.RecommendRerankResult;
 import com.campuslearn.ai.exception.AiServiceException;
 import com.campuslearn.ai.exception.AiServiceUnavailableException;
 import com.campuslearn.common.error.ErrorCode;
@@ -72,6 +78,9 @@ public class InternalAiClientImpl implements InternalAiClient {
     private static final String RAG_COURSE_STATUS = "/internal/v1/rag/course-status";
     private static final String FAQ = "/internal/v1/faq";
     private static final String CHAT = "/internal/v1/chat";
+    private static final String RECOMMEND_RERANK = "/internal/v1/recommend/rerank";
+    private static final String QUALITY_LOW_CONFIDENCE = "/internal/v1/quality/low-confidence";
+    private static final String QUALITY_METRICS = "/internal/v1/quality/metrics";
     private static final String HEALTH = "/internal/v1/health";
 
     private static final byte[] EMPTY_BODY = new byte[0];
@@ -101,6 +110,12 @@ public class InternalAiClientImpl implements InternalAiClient {
     public AiChatResult chat(AiChatCommand command) {
         return execute(HttpMethod.POST, CHAT, Map.of(),
                 Objects.requireNonNull(command, "command"), AiChatResult.class);
+    }
+
+    @Override
+    public RecommendRerankResult recommendRerank(RecommendRerankCommand command) {
+        return execute(HttpMethod.POST, RECOMMEND_RERANK, Map.of(),
+                Objects.requireNonNull(command, "command"), RecommendRerankResult.class);
     }
 
     @Override
@@ -173,6 +188,44 @@ public class InternalAiClientImpl implements InternalAiClient {
     @Override
     public FaqDeletedResult deleteFaq(long faqId) {
         return execute(HttpMethod.DELETE, FAQ + "/" + faqId, Map.of(), null, FaqDeletedResult.class);
+    }
+
+    @Override
+    public LowConfidenceQueryPageResult lowConfidenceQueries(LowConfidenceQueryCommand command) {
+        Objects.requireNonNull(command, "command");
+        Map<String, String> queryParams = new LinkedHashMap<>();
+        if (command.from() != null) {
+            queryParams.put("from", command.from());
+        }
+        if (command.to() != null) {
+            queryParams.put("to", command.to());
+        }
+        if (command.courseId() != null) {
+            queryParams.put("courseId", Long.toString(command.courseId()));
+        }
+        if (command.fallbackType() != null) {
+            queryParams.put("fallbackType", command.fallbackType().name());
+        }
+        queryParams.put("page", Integer.toString(command.page()));
+        queryParams.put("pageSize", Integer.toString(command.pageSize()));
+        return execute(HttpMethod.GET, QUALITY_LOW_CONFIDENCE, queryParams, null,
+                LowConfidenceQueryPageResult.class);
+    }
+
+    @Override
+    public QualityMetricsResult qualityMetrics(QualityMetricsCommand command) {
+        Objects.requireNonNull(command, "command");
+        Map<String, String> queryParams = new LinkedHashMap<>();
+        if (command.from() != null) {
+            queryParams.put("from", command.from());
+        }
+        if (command.to() != null) {
+            queryParams.put("to", command.to());
+        }
+        if (command.granularity() != null) {
+            queryParams.put("granularity", command.granularity());
+        }
+        return execute(HttpMethod.GET, QUALITY_METRICS, queryParams, null, QualityMetricsResult.class);
     }
 
     // ------------------------------------------------------------------ request pipeline

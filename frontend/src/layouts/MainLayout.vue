@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, type Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowDown, ChatDotRound, Collection, Document, List, Notebook, Reading, SwitchButton, Tickets, User } from '@element-plus/icons-vue'
+import { ArrowDown, ChatDotRound, ChatLineSquare, Collection, DataAnalysis, Document, List, MagicStick, Notebook, Reading, SwitchButton, Tickets, User } from '@element-plus/icons-vue'
 
 import { ROLE_LABELS } from '@/config/courseOptions'
 import { useAuthStore } from '@/stores/auth'
@@ -20,7 +20,10 @@ const MENU_ICONS: Readonly<Record<string, Component>> = {
   'admin-courses': Notebook,
   'admin-users': User,
   'admin-orders': List,
-  'admin-audit': Document
+  'admin-audit': Document,
+  'admin-ai': MagicStick,
+  'admin-ai-quality': DataAnalysis,
+  'admin-ai-faq': ChatLineSquare
 }
 
 const menuItems = computed(() => menuItemsForRole(auth.role))
@@ -140,16 +143,33 @@ function handleCommand(command: string | number | object): void {
     <div class="app-body">
       <aside class="app-aside">
         <el-menu :default-active="activeMenu" class="side-menu" router>
-          <el-menu-item
-            v-for="item in menuItems"
-            :key="item.key"
-            :index="item.to ?? item.key"
-            :disabled="item.disabled"
-          >
-            <el-icon><component :is="iconFor(item.key)" /></el-icon>
-            <span>{{ item.label }}</span>
-            <span v-if="item.stage" class="menu-stage">{{ item.stage }}</span>
-          </el-menu-item>
+          <template v-for="item in menuItems" :key="item.key">
+            <el-sub-menu v-if="item.children && item.children.length > 0" :index="item.key">
+              <template #title>
+                <el-icon><component :is="iconFor(item.key)" /></el-icon>
+                <span>{{ item.label }}</span>
+              </template>
+              <el-menu-item
+                v-for="child in item.children"
+                :key="child.key"
+                :index="child.to ?? child.key"
+                :disabled="child.disabled"
+              >
+                <el-icon><component :is="iconFor(child.key)" /></el-icon>
+                <span>{{ child.label }}</span>
+                <span v-if="child.stage" class="menu-stage">{{ child.stage }}</span>
+              </el-menu-item>
+            </el-sub-menu>
+            <el-menu-item
+              v-else
+              :index="item.to ?? item.key"
+              :disabled="item.disabled"
+            >
+              <el-icon><component :is="iconFor(item.key)" /></el-icon>
+              <span>{{ item.label }}</span>
+              <span v-if="item.stage" class="menu-stage">{{ item.stage }}</span>
+            </el-menu-item>
+          </template>
         </el-menu>
 
         <div class="aside-note">
@@ -347,6 +367,20 @@ function handleCommand(command: string | number | object): void {
   margin: 4px 8px;
   border-radius: 9px;
   color: var(--cl-text);
+}
+
+.side-menu :deep(.el-sub-menu__title) {
+  height: 44px;
+  margin: 4px 8px;
+  border-radius: 9px;
+  color: var(--cl-text);
+}
+
+.side-menu :deep(.el-sub-menu .el-menu-item) {
+  height: 40px;
+  margin: 2px 8px;
+  padding-left: 34px;
+  font-size: 13px;
 }
 
 .side-menu :deep(.el-menu-item.is-active) {

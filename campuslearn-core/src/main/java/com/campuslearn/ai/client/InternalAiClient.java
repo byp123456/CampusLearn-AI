@@ -11,12 +11,18 @@ import com.campuslearn.ai.dto.FaqListResult;
 import com.campuslearn.ai.dto.FaqPageResult;
 import com.campuslearn.ai.dto.FaqUpdateCommand;
 import com.campuslearn.ai.dto.FaqUpdatedResult;
+import com.campuslearn.ai.dto.LowConfidenceQueryCommand;
+import com.campuslearn.ai.dto.LowConfidenceQueryPageResult;
+import com.campuslearn.ai.dto.QualityMetricsCommand;
+import com.campuslearn.ai.dto.QualityMetricsResult;
 import com.campuslearn.ai.dto.RagDocumentDeleteResult;
 import com.campuslearn.ai.dto.RagIngestCommand;
 import com.campuslearn.ai.dto.RagIngestResult;
 import com.campuslearn.ai.dto.RagIngestTask;
 import com.campuslearn.ai.dto.RagSearchCommand;
 import com.campuslearn.ai.dto.RagSearchResult;
+import com.campuslearn.ai.dto.RecommendRerankCommand;
+import com.campuslearn.ai.dto.RecommendRerankResult;
 
 /**
  * 业务单体 → ai-service 内部接口客户端（{@code Implements.md} §11，前缀 {@code /internal/v1}）。
@@ -59,6 +65,15 @@ public interface InternalAiClient {
     /** 检索 {@code POST /internal/v1/rag/search}（§11.6），T2.5/T2.11 使用。 */
     RagSearchResult ragSearch(RagSearchCommand command);
 
+    /**
+     * 内部推荐重排 {@code POST /internal/v1/recommend/rerank}（§11.2，M3 T3.6 使用）。
+     *
+     * <p>同步只读；只对候选做 Top-5 重排 + 一句解释。ai-service 失败/超时/非法输出时返回 200 +
+     * {@code fallback=true}（原顺序、无解释）；本方法只对传输/契约层失败抛异常，
+     * 由推荐编排（{@code RecommendReranker}）在 600ms 预算 + 独立熔断包装下降级为规则结果。
+     */
+    RecommendRerankResult recommendRerank(RecommendRerankCommand command);
+
     /** 文档删除 {@code DELETE /internal/v1/rag/documents/{documentId}}（§11.7.1），T2.11 使用。 */
     RagDocumentDeleteResult deleteRagDocument(long documentId);
 
@@ -84,4 +99,19 @@ public interface InternalAiClient {
 
     /** 删除 FAQ {@code DELETE /internal/v1/faq/{faqId}}（§11.8.4），T2.12 使用；不存在返回内部 3001。 */
     FaqDeletedResult deleteFaq(long faqId);
+
+    /**
+     * 低置信 query 列表 {@code GET /internal/v1/quality/low-confidence}（§11.9.1，M3 T3.7 使用）。
+     *
+     * <p>同步只读；AI 质量台公网 §9.1 经业务侧鉴权后转发。排序 {@code id DESC}、分页字段与
+     * records[] 对齐 §11.9.1；参数非法时 ai-service 返回内部 1001/1002，由上层映射为公网错误。
+     */
+    LowConfidenceQueryPageResult lowConfidenceQueries(LowConfidenceQueryCommand command);
+
+    /**
+     * 降级/熔断指标 {@code GET /internal/v1/quality/metrics}（§11.9.2，M3 T3.7 使用）。
+     *
+     * <p>同步只读；字段与公网 §9.2 同名同义，{@code note} 为 P0 诚实口径说明（只加不删）。
+     */
+    QualityMetricsResult qualityMetrics(QualityMetricsCommand command);
 }

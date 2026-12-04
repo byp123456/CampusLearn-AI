@@ -86,6 +86,16 @@ app:
     chunk:
       size: 800
       overlap: 100
+    # M3 T3.6：推荐重排（内部 /internal/v1/recommend/rerank，Implements.md v1.5 §11.2 / M3 Spec §7.3）
+    # - LLM 只做 Top-5 重排 + 一句解释，不新增候选、不进入召回主链路
+    # - 模型缺省复用 app.ai.model.chat；温度/解释长度/候选数全部可配，禁止硬编码
+    recommend:
+      max-candidates: ${AI_RECOMMEND_MAX_CANDIDATES:10}
+      top-n: ${AI_RECOMMEND_TOP_N:5}
+      explanation-max-chars: ${AI_RECOMMEND_EXPLANATION_MAX_CHARS:200}
+      temperature: ${AI_RECOMMEND_TEMPERATURE:0.1}
+      # 留空 = 复用 app.ai.model.chat（AGENTS §6.2 禁止硬编码模型名）
+      model: ${AI_RECOMMEND_MODEL:}
     model:
       chat: ${AI_CHAT_MODEL:qwen-plus}
       embedding: ${AI_EMBEDDING_MODEL:text-embedding-v3}
@@ -115,6 +125,9 @@ resilience4j:
         # T2.14 调优：5s → 15s。真实 qwen-plus P95≈10.2s，5s 会把正常慢调用误判为慢调用并过早 OPEN
         # （预验证 Run A 68/74 被短路）；15s 高于真实 P95，正常流量不触发慢调用熔断。
         # 降级仍由 failure-rate-threshold=50%（依赖真实失败，如超时/5xx）触发，测试用失败率开门。
+        # 注意：推荐重排实例 dashscope-rerank 在其 instances 块中单独覆盖为 4000ms/50%
+        # （G5 r2 NEW-MAJ-01 校准：实测重排 1852–2248ms，4000ms 高于真实 P95），
+        # 答疑 dashscope-chat 仍沿用本 default 的 15s（答疑真实 P95≈10.2s，不能收紧）。
         slow-call-duration-threshold: 15s
         slow-call-rate-threshold: 50
         # 熔断 OPEN 时 actuator health 不整体 DOWN（答疑自动兜底，由 /internal/v1/health 报 circuitState）
@@ -124,6 +137,17 @@ resilience4j:
         base-config: default
       dashscope-embedding:
         base-config: default
+      # M3 T3.6 + G5 MAJ-02 修复；G5 r2 NEW-MAJ-01 校准：推荐重排独立熔断实例
+      # （与答疑 dashscope-chat 隔离；失败率 50%/窗口 20/open 30s）
+      # - 慢调用阈值从 default 的 15s 收紧为 4000ms/占比 50%：真实 qwen-plus 重排实测 1852–2248ms，
+      #   旧值 1200ms 低于真实延迟，10 次 minCalls 后慢调用率 100% → CB 稳态 OPEN、解释缓存长期冷；
+      #   4000ms 高于真实 P95（仍远低于答疑 15s），正常重排不再被判慢调用，只兜住异常慢响应。
+      # - 业务侧慢调用阈值 3000ms（=异步预算）独立生效；本值可用环境变量 AI_RERANK_CB_SLOW_CALL_MS 覆盖。
+      # - CB OPEN 时 RecommendRerankService 捕获 CallNotPermittedException 返回 200 兜底（不调模型、不 5xx）。
+      dashscope-rerank:
+        base-config: default
+        slow-call-duration-threshold: ${AI_RERANK_CB_SLOW_CALL_MS:4000ms}
+        slow-call-rate-threshold: 50
 
 management:
   endpoints:
