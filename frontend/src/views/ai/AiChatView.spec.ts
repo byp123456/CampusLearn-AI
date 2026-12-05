@@ -154,11 +154,10 @@ describe('对话流页面骨架与课程选项（M2 T2.13 改版）', () => {
     expect(welcome.text()).toContain('从一个课程问题开始')
     expect(welcome.text()).toContain('零基础')
 
-    // 页内历史标注：刷新清空 + P1 持久化
+    // 页内历史标注：刷新清空
     const historyHint = wrapper.find('[data-test="ai-history-hint"]')
-    expect(historyHint.text()).toContain('页内历史')
-    expect(historyHint.text()).toContain('刷新清空')
-    expect(historyHint.text()).toContain('P1')
+    expect(historyHint.text()).toContain('当前页面保留')
+    expect(historyHint.text()).toContain('刷新后清空')
 
     // 无障碍：消息区 aria-live、输入区 label、发送按钮可用
     expect(wrapper.find('[data-test="ai-messages"]').attributes('aria-live')).toBe('polite')
@@ -271,7 +270,7 @@ describe('发送问题与 AI 回答气泡', () => {
     expect(allOf(wrapper, '[data-test="ai-message-user"]')).toHaveLength(1)
     const loading = wrapper.find('[data-test="ai-loading"]')
     expect(loading.exists()).toBe(true)
-    expect(loading.text()).toContain('正在检索课程知识库并生成回答')
+    expect(loading.text()).toContain('正在检索课程资料并生成回答')
     expect(allOf(wrapper, '[data-test="ai-answer"]')).toHaveLength(0)
 
     const submitButton = wrapper.find('[data-test="ai-submit"]')

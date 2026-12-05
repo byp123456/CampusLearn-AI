@@ -65,9 +65,10 @@ class ChapterStatsRecalcTest {
         jdbcTemplate.update("DELETE FROM learning_chapter_progress");
         jdbcTemplate.update("DELETE FROM learning_enrollments");
         jdbcTemplate.update("DELETE FROM user_learning_profiles");
-        String suffix = String.valueOf(System.nanoTime());
-        teacherId = insertUser("recalc_teacher_" + suffix.substring(suffix.length() - 8), "TEACHER");
-        studentId = insertUser("recalc_student_" + suffix.substring(suffix.length() - 8), "STUDENT");
+        // G4-01（M4 T4.9）：UUID 唯一后缀，避免 System.nanoTime() 末位撞 users.uk_users_username
+        String suffix = java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+        teacherId = insertUser("recalc_teacher_" + suffix, "TEACHER");
+        studentId = insertUser("recalc_student_" + suffix, "STUDENT");
         courseId = insertCourse("章节统计课程_" + suffix, teacherId);
         chapter1 = insertChapter(courseId, "第一章", 1);
         chapter2 = insertChapter(courseId, "第二章", 2);

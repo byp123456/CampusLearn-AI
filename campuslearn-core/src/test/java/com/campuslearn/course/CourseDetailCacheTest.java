@@ -61,12 +61,13 @@ class CourseDetailCacheTest {
         jdbcTemplate.update("DELETE FROM learning_enrollments");
         jdbcTemplate.update("DELETE FROM user_learning_profiles");
         courseCache.clear();
-        String suffix = String.valueOf(System.nanoTime());
-        teacherId = insertUser("cache_teacher_" + suffix.substring(suffix.length() - 8), "TEACHER");
-        studentId = insertUser("cache_student_" + suffix.substring(suffix.length() - 8), "STUDENT");
+        // G4-01（M4 T4.9）：UUID 唯一后缀，避免 System.nanoTime() 末位撞 users.uk_users_username
+        String suffix = java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+        teacherId = insertUser("cache_teacher_" + suffix, "TEACHER");
+        studentId = insertUser("cache_student_" + suffix, "STUDENT");
         courseId = insertCourse("缓存一致性课程_" + suffix, teacherId);
         insertChapter(courseId, "第一章", 1);
-        insertPaidOrder(studentId, courseId, "CACHE" + suffix.substring(suffix.length() - 10));
+        insertPaidOrder(studentId, courseId, "CACHE" + suffix);
     }
 
     @AfterEach

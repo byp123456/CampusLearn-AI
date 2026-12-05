@@ -103,9 +103,10 @@ class AiChatApiContractTest {
     @BeforeEach
     void setUp() {
         jdbcTemplate.update("DELETE FROM courses WHERE title LIKE 'AI契约%'");
-        String suffix = String.valueOf(System.nanoTime());
-        studentId = insertUser("ai_stu_" + suffix.substring(suffix.length() - 10));
-        long teacherId = insertUser("ai_tea_" + suffix.substring(suffix.length() - 10));
+        // G4-01（M4 T4.9）：UUID 唯一后缀，避免 System.nanoTime() 末位撞 users.uk_users_username
+        String suffix = java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 10);
+        studentId = insertUser("ai_stu_" + suffix);
+        long teacherId = insertUser("ai_tea_" + suffix);
 
         accessibleCourseId = insertCourse("AI契约课程_" + suffix, teacherId, 0, "ON_SHELF");
         hotTopCourseId = insertCourse("AI契约热门1_" + suffix, teacherId, 9_000_005, "ON_SHELF");
@@ -125,6 +126,9 @@ class AiChatApiContractTest {
     @AfterEach
     void tearDown() {
         jdbcTemplate.update("DELETE FROM courses WHERE title LIKE 'AI契约%'");
+        // G4-01（M4 T4.9）：清理本测试用户（users.username 唯一键不再随历史残留累积）
+        jdbcTemplate.update("DELETE FROM users WHERE username LIKE 'ai\\_stu\\_%' "
+                + "OR username LIKE 'ai\\_tea\\_%'");
     }
 
     // ------------------------------------------------------------------ 成功 / traceId

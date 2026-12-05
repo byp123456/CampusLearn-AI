@@ -88,7 +88,8 @@ class LearningFlowTest {
         jdbcTemplate.update("DELETE FROM learning_chapter_progress");
         jdbcTemplate.update("DELETE FROM learning_enrollments");
         jdbcTemplate.update("DELETE FROM user_learning_profiles");
-        String suffix = String.valueOf(System.nanoTime());
+        // G4-01（M4 T4.9）：UUID 唯一后缀，避免 System.nanoTime() 末位撞 users.uk_users_username
+        String suffix = java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 12);
         userId = insertUser("learner_" + suffix);
         paidCourseId = insertCourse("付费课程_" + suffix, 9900, "ON_SHELF", userId);
         freeCourseId = insertCourse("免费课程_" + suffix, 0, "ON_SHELF", userId);

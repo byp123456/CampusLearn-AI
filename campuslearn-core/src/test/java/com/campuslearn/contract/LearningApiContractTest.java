@@ -66,9 +66,10 @@ class LearningApiContractTest {
         jdbcTemplate.update("DELETE FROM learning_chapter_progress");
         jdbcTemplate.update("DELETE FROM learning_enrollments");
         jdbcTemplate.update("DELETE FROM user_learning_profiles");
-        String suffix = String.valueOf(System.nanoTime());
-        studentId = insertUser("cs_" + suffix.substring(suffix.length() - 12));
-        teacherId = insertUser("ct_" + suffix.substring(suffix.length() - 12));
+        // G4-01（M4 T4.9）：UUID 唯一后缀，避免 System.nanoTime() 末位撞 users.uk_users_username
+        String suffix = java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+        studentId = insertUser("cs_" + suffix);
+        teacherId = insertUser("ct_" + suffix);
         freeCourseId = insertCourse("契约免费课_" + suffix, teacherId);
         chapterId = insertChapter(freeCourseId);
         when(sessionTokenService.getSession("student-token"))
@@ -79,7 +80,17 @@ class LearningApiContractTest {
 
     @AfterEach
     void tearDown() {
-        // Mockito mocks reset by Spring test context between classes
+        // G4-01（M4 T4.9）：清理本测试用户的依赖数据、课程与用户，保证真实测试库可重复运行
+        for (String table : java.util.List.of("learning_records", "learning_signals",
+                "learning_chapter_progress", "learning_enrollments", "user_learning_profiles")) {
+            jdbcTemplate.update("DELETE FROM " + table
+                    + " WHERE user_id IN (SELECT id FROM users WHERE username LIKE 'cs\\_%' "
+                    + "OR username LIKE 'ct\\_%')");
+        }
+        jdbcTemplate.update("DELETE FROM course_chapters WHERE course_id IN "
+                + "(SELECT id FROM courses WHERE title LIKE '契约免费课\\_%')");
+        jdbcTemplate.update("DELETE FROM courses WHERE title LIKE '契约免费课\\_%'");
+        jdbcTemplate.update("DELETE FROM users WHERE username LIKE 'cs\\_%' OR username LIKE 'ct\\_%'");
     }
 
     @Test

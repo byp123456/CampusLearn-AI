@@ -22,9 +22,20 @@ const detailTarget = computed(() => ({ name: 'course-detail', params: { id: prop
 </script>
 
 <template>
-  <router-link class="course-card" :to="detailTarget" :aria-label="`查看课程：${course.title}`">
+  <router-link
+    class="course-card"
+    :to="detailTarget"
+    :aria-label="`查看课程：${course.title}`"
+    data-test="course-card"
+  >
     <div class="course-cover">
-      <img v-if="course.coverUrl" :src="course.coverUrl" :alt="course.title" loading="lazy" />
+      <img
+        v-if="course.coverUrl"
+        :src="course.coverUrl"
+        :alt="course.title"
+        loading="lazy"
+        decoding="async"
+      />
       <span v-else class="cover-fallback" aria-hidden="true">{{ coverInitial }}</span>
       <el-tag class="status-tag" :type="statusMeta.tagType" size="small" effect="dark">
         {{ statusMeta.label }}
@@ -62,29 +73,29 @@ const detailTarget = computed(() => ({ name: 'course-detail', params: { id: prop
   flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--cl-border);
-  border-radius: var(--cl-radius-lg);
+  border-radius: var(--cl-radius-sm);
   background: var(--cl-surface);
   box-shadow: var(--cl-shadow-sm);
   transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
 }
 
 .course-card:hover {
-  transform: translateY(-3px);
-  border-color: #c7d7fb;
+  transform: translateY(-2px);
+  border-color: var(--cl-border-strong);
   box-shadow: var(--cl-shadow-md);
 }
 
 .course-card:focus-visible {
-  outline: 2px solid var(--cl-primary);
-  outline-offset: 2px;
+  outline: 2px solid var(--cl-focus);
+  outline-offset: 3px;
 }
 
 .course-cover {
   position: relative;
   display: grid;
-  height: 150px;
+  aspect-ratio: 16 / 9;
   place-items: center;
-  background: linear-gradient(135deg, #dbeafe, #ede9fe);
+  background: linear-gradient(135deg, var(--cl-primary-soft), var(--cl-accent-soft));
   overflow: hidden;
 }
 
@@ -92,16 +103,17 @@ const detailTarget = computed(() => ({ name: 'course-detail', params: { id: prop
   width: 100%;
   height: 100%;
   object-fit: cover;
+  transition: transform 0.22s ease;
+}
+
+.course-card:hover .course-cover img {
+  transform: scale(1.02);
 }
 
 .cover-fallback {
   font-size: 40px;
-  font-weight: 800;
-  color: #fff;
-  text-shadow: 0 2px 12px rgb(37 99 235 / 40%);
-  background: linear-gradient(135deg, #3b82f6, #8b5cf6);
-  background-clip: text;
-  -webkit-background-clip: text;
+  font-weight: 700;
+  color: var(--cl-primary);
 }
 
 .status-tag {
@@ -142,7 +154,7 @@ const detailTarget = computed(() => ({ name: 'course-detail', params: { id: prop
   -webkit-line-clamp: 2;
   color: var(--cl-ink);
   font-size: 16px;
-  font-weight: 650;
+  font-weight: 700;
   line-height: 1.42;
   min-height: 45px;
 }
@@ -172,6 +184,13 @@ const detailTarget = computed(() => ({ name: 'course-detail', params: { id: prop
 
 .course-teacher {
   color: var(--cl-muted);
-  font-size: 12px;
+  font-size: 13px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .course-card,
+  .course-cover img {
+    transition: none;
+  }
 }
 </style>

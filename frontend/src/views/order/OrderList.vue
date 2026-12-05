@@ -5,7 +5,7 @@ import { Refresh, Search, Tickets } from '@element-plus/icons-vue'
 
 import { ApiError, toUserMessage } from '@/api/errors'
 import { fetchOrders } from '@/api/order'
-import { PAGE_DEPTH_LIMIT, type OrderSummary, type PageResult } from '@/api/types'
+import type { OrderSummary, PageResult } from '@/api/types'
 import { ORDER_STATUS_OPTIONS, orderStatusMeta } from '@/config/orderOptions'
 import { formatDateTime } from '@/utils/datetime'
 import { notifyWarning } from '@/utils/feedback'
@@ -144,7 +144,7 @@ watch(
         <el-button type="primary" :icon="Search" native-type="submit">查询</el-button>
         <el-button @click="resetFilters">重置</el-button>
       </el-form-item>
-      <span class="filter-note muted">筛选与分页会同步到地址栏，刷新后可复现。</span>
+      <span class="filter-note muted">按订单状态筛选，刷新后会保留当前条件。</span>
     </el-form>
 
     <div v-if="loading" class="state-panel surface">
@@ -219,7 +219,7 @@ watch(
           @current-change="handlePageChange"
           @size-change="handleSizeChange"
         />
-        <span class="muted page-note">深翻页上限：page × pageSize ≤ {{ PAGE_DEPTH_LIMIT }}</span>
+        <span class="muted page-note">订单按创建时间分页展示。</span>
       </div>
     </template>
   </div>
@@ -257,16 +257,17 @@ watch(
 }
 
 .table-wrap {
-  overflow: hidden;
+  overflow-x: auto;
   padding: 4px 6px;
 }
 
 .order-table {
+  min-width: 820px;
   cursor: pointer;
 }
 
 .order-table :deep(th.el-table__cell) {
-  background: #f8fafc;
+  background: var(--cl-surface-subtle);
   color: var(--cl-muted);
   font-weight: 600;
 }
@@ -292,5 +293,26 @@ watch(
 
 .page-note {
   font-size: 12px;
+}
+
+@media (max-width: 640px) {
+  .filter-panel {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .status-select {
+    width: 100%;
+  }
+
+  .pagination-bar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .pagination-bar :deep(.el-pagination) {
+    max-width: 100%;
+    overflow-x: auto;
+  }
 }
 </style>

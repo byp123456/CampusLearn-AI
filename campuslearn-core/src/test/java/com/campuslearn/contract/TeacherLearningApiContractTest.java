@@ -3,6 +3,7 @@ package com.campuslearn.contract;
 import com.campuslearn.common.ratelimit.RateLimitService;
 import com.campuslearn.common.security.SessionInfo;
 import com.campuslearn.common.security.SessionTokenService;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -51,6 +52,17 @@ class TeacherLearningApiContractTest {
     private static final String OTHER_TEACHER_TOKEN = "tl-other-teacher-token";
     private static final String STUDENT_TOKEN = "tl-student-token";
 
+    /**
+     * G4-01：本测试用户名统一前缀（M4 T4.9）。MySQL LIKE 中 {@code \_} 表示字面下划线，
+     * 前后置清理只作用于本测试数据（含历史残留），不触碰其它契约测试的数据。
+     */
+    private static final String TL_USERNAME_LIKE = "tl\\_%";
+
+    /** 依赖 user_id 的表（无外键，按顺序清理即可；顺序从明细到主档）。 */
+    private static final java.util.List<String> USER_OWNED_TABLES = java.util.List.of(
+            "learning_records", "learning_signals", "learning_chapter_progress",
+            "learning_enrollments", "user_learning_profiles", "orders", "idempotency_records");
+
     @Autowired
     private MockMvc mockMvc;
     @Autowired
@@ -71,15 +83,13 @@ class TeacherLearningApiContractTest {
 
     @BeforeEach
     void setUp() {
-        jdbcTemplate.update("DELETE FROM learning_records");
-        jdbcTemplate.update("DELETE FROM learning_signals");
-        jdbcTemplate.update("DELETE FROM learning_chapter_progress");
-        jdbcTemplate.update("DELETE FROM learning_enrollments");
-        jdbcTemplate.update("DELETE FROM user_learning_profiles");
-        String suffix = String.valueOf(System.nanoTime());
-        teacherId = insertUser("tl_teacher_" + suffix.substring(suffix.length() - 8), "TEACHER");
-        otherTeacherId = insertUser("tl_teacher2_" + suffix.substring(suffix.length() - 8), "TEACHER");
-        studentId = insertUser("tl_student_" + suffix.substring(suffix.length() - 8), "STUDENT");
+        cleanupOwnTestData();
+        // G4-01 修复（M4 T4.9）：用户名后缀改用 UUID（原 System.nanoTime() 末 8 位会与历史残留撞唯一键），
+        // 并保证 users.username VARCHAR(32) 内（tl_teacher_ 11 + 10 位 hex = 21）。
+        String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 10);
+        teacherId = insertUser("tl_teacher_" + suffix, "TEACHER");
+        otherTeacherId = insertUser("tl_teacher2_" + suffix, "TEACHER");
+        studentId = insertUser("tl_student_" + suffix, "STUDENT");
         courseId = insertCourse("契约章节课程_" + suffix, teacherId, 0);
         otherCourseId = insertCourse("契约他人课程_" + suffix, otherTeacherId, 0);
         chapter1Id = insertChapter(courseId, "第一章", 1);
@@ -90,6 +100,28 @@ class TeacherLearningApiContractTest {
                 .thenReturn(Optional.of(new SessionInfo(otherTeacherId, "TEACHER", "ACTIVE")));
         when(sessionTokenService.getSession(STUDENT_TOKEN))
                 .thenReturn(Optional.of(new SessionInfo(studentId, "STUDENT", "ACTIVE")));
+    }
+
+    @AfterEach
+    void tearDown() {
+        cleanupOwnTestData();
+    }
+
+    /**
+     * 清理本测试创建（或历史残留）的 {@code tl_*} 用户及其数据，保证真实 MySQL 测试库可重复运行
+     * （G4-01 / M4 T4.9：`users.uk_users_username` 不再被历史残留撞键）。
+     */
+    private void cleanupOwnTestData() {
+        for (String table : USER_OWNED_TABLES) {
+            jdbcTemplate.update("DELETE FROM " + table
+                    + " WHERE user_id IN (SELECT id FROM users WHERE username LIKE ?)", TL_USERNAME_LIKE);
+        }
+        jdbcTemplate.update("DELETE FROM course_chapters WHERE course_id IN "
+                + "(SELECT id FROM courses WHERE teacher_id IN "
+                + "(SELECT id FROM users WHERE username LIKE ?))", TL_USERNAME_LIKE);
+        jdbcTemplate.update("DELETE FROM courses WHERE teacher_id IN "
+                + "(SELECT id FROM users WHERE username LIKE ?)", TL_USERNAME_LIKE);
+        jdbcTemplate.update("DELETE FROM users WHERE username LIKE ?", TL_USERNAME_LIKE);
     }
 
     // ------------------------------------------------------------------

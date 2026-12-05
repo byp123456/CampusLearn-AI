@@ -27,9 +27,11 @@ final class RagContractFixture {
     }
 
     static long insertUser(JdbcTemplate jdbcTemplate, String usernamePrefix, String role) {
-        // users.username VARCHAR(32)：前缀截断 + 36 进制 nanoTime + 自增序号，保证 ≤32 且唯一
+        // G4-01（M4 T4.9）：users.username VARCHAR(32)：前缀截断 + UUID 前缀 + 自增序号，保证 ≤32 且唯一；
+        // 不再使用 System.nanoTime()（跨运行末位可能重复，撞 uk_users_username）。
         String prefix = usernamePrefix.length() > 12 ? usernamePrefix.substring(0, 12) : usernamePrefix;
-        String username = prefix + Long.toString(System.nanoTime(), 36) + "-" + USER_SEQ.incrementAndGet();
+        String username = prefix + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 12)
+                + "-" + USER_SEQ.incrementAndGet();
         KeyHolder keyHolder = new GeneratedKeyHolder();
         jdbcTemplate.update(connection -> {
             PreparedStatement statement = connection.prepareStatement(

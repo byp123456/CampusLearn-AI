@@ -51,7 +51,8 @@ class RecommendEventConcurrencyTest {
 
     @BeforeEach
     void setUp() {
-        suffix = String.valueOf(System.nanoTime());
+        // G4-01（M4 T4.9）：UUID 唯一后缀（原 nanoTime 末位可能撞 users.uk_users_username）
+        suffix = java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 12);
         jdbcTemplate.update("DELETE FROM recommend_events WHERE event_id LIKE 'm3rec-conc-%'");
         jdbcTemplate.update("DELETE FROM users WHERE username LIKE 'm3rec_conc_%'");
         userId = insertUser("m3rec_conc_" + suffix);

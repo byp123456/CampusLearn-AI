@@ -13,7 +13,8 @@
     "preview": "vite preview",
     "type-check": "vue-tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@element-plus/icons-vue": "2.3.1",
@@ -24,6 +25,7 @@
     "vue-router": "4.5.0"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.2",
     "@types/node": "22.13.1",
     "@vitejs/plugin-vue": "6.0.11",
     "@vue/test-utils": "2.4.6",

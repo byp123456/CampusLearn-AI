@@ -61,6 +61,17 @@ function statusOf(course: LearningCourseSummary) {
   return learningStatusMeta(course.status)
 }
 
+function coverInitial(course: LearningCourseSummary): string {
+  return course.title.trim().slice(0, 1).toUpperCase() || 'C'
+}
+
+function courseActionLabel(course: LearningCourseSummary): string {
+  if (course.status === 'COMPLETED') {
+    return '回看课程'
+  }
+  return course.status === 'IN_PROGRESS' ? '继续学习' : '开始学习'
+}
+
 async function loadContinue(): Promise<void> {
   continueLoading.value = true
   try {
@@ -217,7 +228,7 @@ onMounted(() => void loadContinue())
         <el-button @click="resetFilters">重置</el-button>
       </el-form-item>
       <span class="muted filter-note">
-        筛选与分页同步到地址栏；进度由服务端按章节单调合并（只前进不后退）。
+        选择学习状态后查询，进度会保留最近一次学习结果。
       </span>
     </el-form>
 
@@ -251,47 +262,57 @@ onMounted(() => void loadContinue())
     </el-empty>
 
     <template v-else>
-      <div class="surface table-wrap">
-        <el-table :data="courses" stripe class="learning-table">
-          <el-table-column label="课程" min-width="240">
-            <template #default="{ row }">
-              <div class="course-cell">
-                <span class="course-title">{{ row.title }}</span>
-                <span class="muted course-sub">
-                  {{ row.totalChapters }} 章 · 完成 {{ row.completedChapters }} 章
-                  <template v-if="row.lastChapterTitle">
-                    <span class="dot" aria-hidden="true">·</span>
-                    最近：{{ row.lastChapterTitle }}
-                  </template>
-                </span>
-              </div>
-            </template>
-          </el-table-column>
-          <el-table-column label="学习进度" min-width="200">
-            <template #default="{ row }">
-              <el-progress :percentage="progressOf(row)" :stroke-width="8" />
-            </template>
-          </el-table-column>
-          <el-table-column label="状态" width="110" align="center">
-            <template #default="{ row }">
-              <el-tag :type="statusOf(row).tagType" effect="plain" size="small">
-                {{ statusOf(row).label }}
-              </el-tag>
-            </template>
-          </el-table-column>
-          <el-table-column label="最近学习" width="170">
-            <template #default="{ row }">
-              <span class="muted">{{ formatDateTime(row.lastStudiedAt) }}</span>
-            </template>
-          </el-table-column>
-          <el-table-column label="操作" width="120" align="center">
-            <template #default="{ row }">
-              <el-button link type="primary" @click="openCourse(row)">
-                {{ row.status === 'COMPLETED' ? '回看课程' : row.status === 'IN_PROGRESS' ? '继续学习' : '开始学习' }}
-              </el-button>
-            </template>
-          </el-table-column>
-        </el-table>
+      <div class="learning-grid" aria-live="polite">
+        <article
+          v-for="course in courses"
+          :key="course.courseId"
+          class="learning-card"
+          data-test="learning-card"
+        >
+          <div class="learning-card-head">
+            <span class="course-mark" aria-hidden="true">{{ coverInitial(course) }}</span>
+            <div class="course-heading">
+              <h2 class="course-title">{{ course.title }}</h2>
+              <p class="course-sub">
+                {{ course.totalChapters }} 章，完成 {{ course.completedChapters }} 章
+              </p>
+            </div>
+            <el-tag :type="statusOf(course).tagType" effect="plain" size="small">
+              {{ statusOf(course).label }}
+            </el-tag>
+          </div>
+
+          <div class="progress-heading">
+            <span>学习进度</span>
+            <strong>{{ progressOf(course) }}%</strong>
+          </div>
+          <el-progress
+            :percentage="progressOf(course)"
+            :stroke-width="8"
+            :status="course.status === 'COMPLETED' ? 'success' : undefined"
+          />
+
+          <dl class="course-facts">
+            <div>
+              <dt>最近章节</dt>
+              <dd>{{ course.lastChapterTitle || '尚未开始' }}</dd>
+            </div>
+            <div>
+              <dt>最近学习</dt>
+              <dd>{{ formatDateTime(course.lastStudiedAt) }}</dd>
+            </div>
+          </dl>
+
+          <el-button
+            class="course-action"
+            type="primary"
+            :plain="course.status === 'COMPLETED'"
+            :icon="Reading"
+            @click="openCourse(course)"
+          >
+            {{ courseActionLabel(course) }}
+          </el-button>
+        </article>
       </div>
 
       <div class="pagination-bar">
@@ -306,7 +327,7 @@ onMounted(() => void loadContinue())
           @current-change="handlePageChange"
           @size-change="handleSizeChange"
         />
-        <span class="muted page-note">进度按各章节百分比加权平均（服务端口径）。</span>
+        <span class="muted page-note">进度按章节学习情况汇总。</span>
       </div>
     </template>
   </div>
@@ -316,7 +337,7 @@ onMounted(() => void loadContinue())
 .learning-list {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 18px;
 }
 
 .continue-card {
@@ -325,9 +346,10 @@ onMounted(() => void loadContinue())
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 18px 22px;
-  border-color: #bfdbfe;
-  background: linear-gradient(120deg, #eff6ff, #f5f3ff);
+  padding: 18px 20px;
+  border-color: var(--cl-border);
+  border-left: 4px solid var(--cl-primary);
+  background: var(--cl-surface);
 }
 
 .continue-main {
@@ -340,22 +362,22 @@ onMounted(() => void loadContinue())
 
 .continue-badge {
   align-self: flex-start;
-  padding: 1px 9px;
-  border-radius: 999px;
-  background: var(--cl-primary);
-  color: #fff;
-  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: var(--cl-radius-sm);
+  background: var(--cl-primary-soft);
+  color: var(--cl-primary-dark);
+  font-size: 12px;
   font-weight: 600;
 }
 
 .continue-title {
   color: var(--cl-ink);
-  font-size: 17px;
+  font-size: 18px;
   font-weight: 700;
 }
 
 .continue-chapter {
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .continue-progress {
@@ -367,7 +389,7 @@ onMounted(() => void loadContinue())
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 16px;
-  padding: 14px 18px;
+  padding: 16px 18px;
 }
 
 .filter-panel :deep(.el-form-item) {
@@ -388,38 +410,110 @@ onMounted(() => void loadContinue())
 
 .empty-hint {
   margin-bottom: 14px;
-  font-size: 12px;
+  font-size: 13px;
 }
 
-.table-wrap {
-  overflow: hidden;
-  padding: 4px 6px;
+.learning-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  gap: 16px;
 }
 
-.learning-table :deep(th.el-table__cell) {
-  background: #f8fafc;
-  color: var(--cl-muted);
-  font-weight: 600;
-}
-
-.course-cell {
+.learning-card {
   display: flex;
+  min-width: 0;
   flex-direction: column;
-  gap: 2px;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid var(--cl-border);
+  border-radius: var(--cl-radius-sm);
+  background: var(--cl-surface);
+  box-shadow: var(--cl-shadow-sm);
+}
+
+.learning-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.course-mark {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  place-items: center;
+  border-radius: var(--cl-radius-sm);
+  background: linear-gradient(135deg, var(--cl-primary-soft), var(--cl-accent-soft));
+  color: var(--cl-primary);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.course-heading {
+  min-width: 0;
+  flex: 1;
 }
 
 .course-title {
   color: var(--cl-ink);
-  font-weight: 600;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.45;
 }
 
 .course-sub {
-  font-size: 11px;
+  margin-top: 3px;
+  color: var(--cl-muted);
+  font-size: 12px;
 }
 
-.dot {
-  margin: 0 4px;
-  opacity: 0.6;
+.progress-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--cl-muted);
+  font-size: 12px;
+}
+
+.progress-heading strong {
+  color: var(--cl-primary);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.course-facts {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 12px;
+  border-radius: var(--cl-radius-sm);
+  background: var(--cl-surface-subtle);
+}
+
+.course-facts > div {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 8px;
+}
+
+.course-facts dt {
+  color: var(--cl-muted);
+  font-size: 12px;
+}
+
+.course-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--cl-text);
+  font-size: 13px;
+}
+
+.course-action {
+  width: 100%;
+  min-height: 44px;
+  margin-top: auto;
 }
 
 .pagination-bar {
@@ -432,5 +526,43 @@ onMounted(() => void loadContinue())
 
 .page-note {
   font-size: 12px;
+}
+
+@media (max-width: 680px) {
+  .continue-card {
+    align-items: stretch;
+  }
+
+  .continue-card > :deep(.el-button) {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .continue-progress {
+    max-width: none;
+  }
+
+  .filter-panel {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .status-select {
+    width: 100%;
+  }
+
+  .learning-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .pagination-bar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .pagination-bar :deep(.el-pagination) {
+    max-width: 100%;
+    overflow-x: auto;
+  }
 }
 </style>

@@ -69,14 +69,14 @@ async function handleSubmit(): Promise<void> {
         <span class="auth-brand-mark" aria-hidden="true">C</span>
         <span>CampusLearn AI</span>
       </router-link>
-      <h1 class="auth-intro-title">把 AI 变成你的<br />第二学习搭子</h1>
+      <h2 class="auth-intro-title">课程、进度和答疑<br />都在一个账号里</h2>
       <p class="auth-intro-copy">
-        浏览校园课程、跟踪学习进度；AI 答疑与个性化推荐将在 M2 接入。
+        浏览校园课程，接着上次的章节学习，也可以随时向 AI 提问课程内容。
       </p>
       <ul class="intro-list">
-        <li><span class="intro-dot" aria-hidden="true" />课程筛选、排序与分页，一次找对方向</li>
-        <li><span class="intro-dot" aria-hidden="true" />课程详情含章节与教师信息，购买前先看清内容</li>
-        <li><span class="intro-dot" aria-hidden="true" />登录后可进入下单与学习流程（F6/F7 陆续开放）</li>
+        <li><span class="intro-dot" aria-hidden="true" />按专业、难度和价格查找课程</li>
+        <li><span class="intro-dot" aria-hidden="true" />查看章节、学习进度和最近学习内容</li>
+        <li><span class="intro-dot" aria-hidden="true" />AI 回答附带课程资料引用，方便核对</li>
       </ul>
     </section>
 
@@ -84,7 +84,7 @@ async function handleSubmit(): Promise<void> {
       <div class="auth-card">
         <header class="auth-card-header">
           <h1>欢迎回来</h1>
-          <p>登录 CampusLearn AI，继续你的学习路径。</p>
+          <p>登录后继续学习，或查看课程与订单。</p>
         </header>
 
         <el-form
@@ -116,7 +116,7 @@ async function handleSubmit(): Promise<void> {
           </el-form-item>
 
           <el-button class="auth-submit" type="primary" native-type="submit" :loading="submitting">
-            登录
+            登录账号
           </el-button>
         </el-form>
 

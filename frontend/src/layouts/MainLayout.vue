@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, ref, type Component } from 'vue'
+import { computed, ref, watch, type Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowDown, ChatDotRound, ChatLineSquare, Collection, DataAnalysis, Document, List, MagicStick, Notebook, Reading, SwitchButton, Tickets, User } from '@element-plus/icons-vue'
+import { ArrowDown, ChatDotRound, ChatLineSquare, Close, Collection, DataAnalysis, Document, List, MagicStick, Menu, Notebook, Reading, SwitchButton, Tickets, User } from '@element-plus/icons-vue'
 
 import { ROLE_LABELS } from '@/config/courseOptions'
 import { useAuthStore } from '@/stores/auth'
@@ -29,6 +29,7 @@ const MENU_ICONS: Readonly<Record<string, Component>> = {
 const menuItems = computed(() => menuItemsForRole(auth.role))
 const activeMenu = computed(() => activeMenuKey(route.path))
 const loggingOut = ref(false)
+const mobileMenuOpen = ref(false)
 
 function iconFor(key: string): Component {
   return MENU_ICONS[key] ?? Reading
@@ -57,11 +58,38 @@ function handleCommand(command: string | number | object): void {
     void handleLogout()
   }
 }
+
+function isMenuLinkActive(target?: string): boolean {
+  return Boolean(target && (route.path === target || route.path.startsWith(`${target}/`)))
+}
+
+function closeMobileMenu(): void {
+  mobileMenuOpen.value = false
+}
+
+watch(
+  () => route.fullPath,
+  () => closeMobileMenu()
+)
 </script>
 
 <template>
   <div class="app-shell">
+    <a class="skip-link" href="#main-content">跳到主要内容</a>
+
     <header class="app-header">
+      <el-button
+        class="mobile-menu-trigger"
+        text
+        circle
+        :icon="Menu"
+        aria-label="打开主导航"
+        aria-controls="mobile-main-navigation"
+        :aria-expanded="mobileMenuOpen"
+        data-test="mobile-nav-trigger"
+        @click="mobileMenuOpen = true"
+      />
+
       <router-link class="brand" to="/courses" aria-label="CampusLearn AI 首页">
         <span class="brand-mark" aria-hidden="true">C</span>
         <span class="brand-text">
@@ -71,13 +99,19 @@ function handleCommand(command: string | number | object): void {
       </router-link>
 
       <nav class="header-nav" aria-label="主导航">
-        <router-link class="header-link" :class="{ 'is-active': route.path.startsWith('/courses') }" to="/courses">
+        <router-link
+          class="header-link"
+          :class="{ 'is-active': route.path.startsWith('/courses') }"
+          :aria-current="route.path.startsWith('/courses') ? 'page' : undefined"
+          to="/courses"
+        >
           课程中心
         </router-link>
         <router-link
           v-if="auth.isAuthenticated"
           class="header-link"
           :class="{ 'is-active': route.path.startsWith('/learning') }"
+          :aria-current="route.path.startsWith('/learning') ? 'page' : undefined"
           to="/learning"
         >
           我的学习
@@ -86,6 +120,7 @@ function handleCommand(command: string | number | object): void {
           v-if="auth.isAuthenticated"
           class="header-link"
           :class="{ 'is-active': route.path.startsWith('/ai') }"
+          :aria-current="route.path.startsWith('/ai') ? 'page' : undefined"
           to="/ai"
         >
           AI 答疑
@@ -94,6 +129,7 @@ function handleCommand(command: string | number | object): void {
           v-if="auth.hasAnyRole(['STUDENT', 'ADMIN'])"
           class="header-link"
           :class="{ 'is-active': route.path.startsWith('/orders') }"
+          :aria-current="route.path.startsWith('/orders') ? 'page' : undefined"
           to="/orders"
         >
           我的订单
@@ -102,6 +138,7 @@ function handleCommand(command: string | number | object): void {
           v-if="auth.isAdminLike"
           class="header-link"
           :class="{ 'is-active': route.path.startsWith('/admin') }"
+          :aria-current="route.path.startsWith('/admin') ? 'page' : undefined"
           to="/admin/courses"
         >
           管理端
@@ -140,6 +177,93 @@ function handleCommand(command: string | number | object): void {
       </div>
     </header>
 
+    <el-drawer
+      v-model="mobileMenuOpen"
+      class="mobile-nav-drawer"
+      direction="ltr"
+      size="min(88vw, 360px)"
+      :with-header="false"
+      :lock-scroll="true"
+      append-to-body
+    >
+      <div class="mobile-nav-panel">
+        <div class="mobile-nav-head">
+          <router-link class="brand" to="/courses" @click="closeMobileMenu">
+            <span class="brand-mark" aria-hidden="true">C</span>
+            <span class="brand-text">
+              <strong>CampusLearn AI</strong>
+              <small>AI 增强校园学习平台</small>
+            </span>
+          </router-link>
+          <el-button
+            text
+            circle
+            :icon="Close"
+            aria-label="关闭主导航"
+            data-test="mobile-nav-close"
+            @click="closeMobileMenu"
+          />
+        </div>
+
+        <nav id="mobile-main-navigation" class="mobile-nav-links" aria-label="移动端主导航">
+          <template v-for="item in menuItems" :key="item.key">
+            <div v-if="item.children && item.children.length > 0" class="mobile-nav-group">
+              <p class="mobile-nav-group-label">{{ item.label }}</p>
+              <router-link
+                v-for="child in item.children"
+                :key="child.key"
+                class="mobile-nav-link is-child"
+                :class="{ 'is-active': isMenuLinkActive(child.to) }"
+                :to="child.to ?? '/courses'"
+                :aria-current="isMenuLinkActive(child.to) ? 'page' : undefined"
+                @click="closeMobileMenu"
+              >
+                <el-icon><component :is="iconFor(child.key)" /></el-icon>
+                <span>{{ child.label }}</span>
+              </router-link>
+            </div>
+            <router-link
+              v-else
+              class="mobile-nav-link"
+              :class="{ 'is-active': isMenuLinkActive(item.to) }"
+              :to="item.to ?? '/courses'"
+              :aria-current="isMenuLinkActive(item.to) ? 'page' : undefined"
+              @click="closeMobileMenu"
+            >
+              <el-icon><component :is="iconFor(item.key)" /></el-icon>
+              <span>{{ item.label }}</span>
+            </router-link>
+          </template>
+        </nav>
+
+        <div class="mobile-account">
+          <template v-if="auth.isAuthenticated">
+            <div class="mobile-account-identity">
+              <el-avatar :size="38" class="user-avatar">{{ auth.displayName.slice(0, 1).toUpperCase() }}</el-avatar>
+              <span>
+                <strong>{{ auth.displayName }}</strong>
+                <small>{{ ROLE_LABELS[auth.role] }}</small>
+              </span>
+            </div>
+            <div class="mobile-account-actions">
+              <el-button @click="handleCommand('profile')">个人资料</el-button>
+              <el-button :loading="loggingOut" :icon="SwitchButton" @click="handleLogout">退出登录</el-button>
+            </div>
+          </template>
+          <template v-else>
+            <el-button
+              @click="router.push({ name: 'login', query: { redirect: route.fullPath } })"
+            >
+              登录
+            </el-button>
+            <el-button type="primary" @click="router.push({ name: 'register' })">
+              免费注册
+            </el-button>
+          </template>
+        </div>
+      </div>
+    </el-drawer>
+
     <div class="app-body">
       <aside class="app-aside">
         <el-menu :default-active="activeMenu" class="side-menu" router>
@@ -171,17 +295,9 @@ function handleCommand(command: string | number | object): void {
             </el-menu-item>
           </template>
         </el-menu>
-
-        <div class="aside-note">
-          <p class="aside-note-title">当前阶段</p>
-          <p>M1.7 前端：我的学习 · 章节进度（幂等上报）· 学习记录 · 教师学习概览。</p>
-          <p class="aside-note-muted">
-            进度以服务端合并为准（只前进不后退）；M2 AI 答疑已接入：检索增强回答 + 引用来源 + 置信度/兜底提示。
-          </p>
-        </div>
       </aside>
 
-      <main class="app-main">
+      <main id="main-content" class="app-main" tabindex="-1">
         <router-view v-slot="{ Component }">
           <transition name="page-fade" mode="out-in">
             <component :is="Component" />
@@ -191,9 +307,9 @@ function handleCommand(command: string | number | object): void {
     </div>
 
     <footer class="app-footer">
-      <span>CampusLearn AI · 前端 M1.5–M1.7 + M2 AI 答疑</span>
+      <span>CampusLearn AI</span>
       <span class="footer-dot" aria-hidden="true">·</span>
-      <span>前端路由仅做体验层权限，最终以服务端 401/403 为准</span>
+      <span>课程、学习进度与答疑在同一个账号里</span>
     </footer>
   </div>
 </template>
@@ -205,17 +321,44 @@ function handleCommand(command: string | number | object): void {
   flex-direction: column;
 }
 
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: calc(var(--cl-z-header) + 20);
+  padding: 10px 14px;
+  border-radius: var(--cl-radius-sm);
+  background: var(--cl-ink);
+  color: var(--cl-surface);
+  font-weight: 600;
+  transform: translateY(calc(-100% - 16px));
+  transition: transform 0.16s ease;
+}
+
+.skip-link:focus-visible {
+  transform: translateY(0);
+}
+
 .app-header {
   position: sticky;
   top: 0;
-  z-index: 20;
+  z-index: var(--cl-z-header);
   display: flex;
   align-items: center;
-  gap: 24px;
-  padding: 12px clamp(16px, 3vw, 32px);
-  background: rgb(255 255 255 / 88%);
+  gap: 20px;
+  min-height: 66px;
+  padding: 10px clamp(16px, 3vw, 32px);
+  background: var(--cl-header-bg);
   border-bottom: 1px solid var(--cl-border);
   backdrop-filter: blur(12px);
+}
+
+.mobile-menu-trigger {
+  display: none;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  color: var(--cl-ink);
 }
 
 .brand {
@@ -223,6 +366,7 @@ function handleCommand(command: string | number | object): void {
   align-items: center;
   gap: 10px;
   min-width: 0;
+  min-height: 44px;
 }
 
 .brand-mark {
@@ -230,9 +374,9 @@ function handleCommand(command: string | number | object): void {
   width: 38px;
   height: 38px;
   place-items: center;
-  border-radius: 12px;
+  border-radius: var(--cl-radius);
   background: linear-gradient(135deg, var(--cl-primary), var(--cl-accent));
-  color: #fff;
+  color: var(--cl-surface);
   font-size: 20px;
   font-weight: 800;
 }
@@ -261,11 +405,14 @@ function handleCommand(command: string | number | object): void {
 }
 
 .header-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
   padding: 7px 14px;
-  border-radius: 999px;
+  border-radius: var(--cl-radius-sm);
   color: var(--cl-muted);
   font-weight: 500;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background-color 0.16s ease, color 0.16s ease;
 }
 
 .header-link:hover {
@@ -288,6 +435,7 @@ function handleCommand(command: string | number | object): void {
   display: flex;
   align-items: center;
   gap: 9px;
+  min-height: 44px;
   padding: 4px 10px 4px 4px;
   border: 1px solid var(--cl-border);
   border-radius: 999px;
@@ -304,7 +452,7 @@ function handleCommand(command: string | number | object): void {
 
 .user-avatar {
   background: linear-gradient(135deg, var(--cl-primary), var(--cl-accent));
-  color: #fff;
+  color: var(--cl-surface);
   font-weight: 700;
 }
 
@@ -397,32 +545,10 @@ function handleCommand(command: string | number | object): void {
   margin-left: auto;
   padding: 1px 6px;
   border-radius: 999px;
-  background: #f1f5f9;
+  background: var(--cl-surface-subtle);
   color: var(--cl-muted);
   font-size: 10px;
   font-weight: 500;
-}
-
-.aside-note {
-  padding: 14px;
-  border: 1px dashed var(--cl-border);
-  border-radius: var(--cl-radius);
-  background: rgb(255 255 255 / 60%);
-  color: var(--cl-text);
-  font-size: 12px;
-  line-height: 1.65;
-  display: grid;
-  gap: 6px;
-}
-
-.aside-note-title {
-  color: var(--cl-ink);
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.aside-note-muted {
-  color: var(--cl-muted);
 }
 
 .app-main {
@@ -445,6 +571,116 @@ function handleCommand(command: string | number | object): void {
   opacity: 0.6;
 }
 
+.mobile-nav-panel {
+  display: flex;
+  min-height: 100%;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.mobile-nav-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--cl-border);
+}
+
+.mobile-nav-links {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mobile-nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 12px;
+}
+
+.mobile-nav-group-label {
+  padding: 0 12px 6px;
+  color: var(--cl-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.mobile-nav-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 10px 12px;
+  border-radius: var(--cl-radius-sm);
+  color: var(--cl-text);
+  font-weight: 500;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.mobile-nav-link.is-child {
+  margin-left: 16px;
+  font-size: 14px;
+}
+
+.mobile-nav-link:hover {
+  background: var(--cl-surface-subtle);
+  color: var(--cl-primary);
+}
+
+.mobile-nav-link.is-active {
+  background: var(--cl-primary-soft);
+  color: var(--cl-primary);
+  font-weight: 600;
+}
+
+.mobile-account {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 18px;
+  border-top: 1px solid var(--cl-border);
+}
+
+.mobile-account-identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.mobile-account-identity > span {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.mobile-account-identity strong {
+  overflow: hidden;
+  color: var(--cl-ink);
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mobile-account-identity small {
+  color: var(--cl-muted);
+  font-size: 12px;
+}
+
+.mobile-account-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.mobile-account-actions :deep(.el-button) {
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+}
+
 @media (max-width: 960px) {
   .app-aside {
     display: none;
@@ -452,6 +688,18 @@ function handleCommand(command: string | number | object): void {
 
   .header-nav {
     display: none;
+  }
+
+  .mobile-menu-trigger {
+    display: inline-flex;
+  }
+
+  .app-header {
+    gap: 12px;
+  }
+
+  .header-actions {
+    margin-left: auto;
   }
 }
 
@@ -465,7 +713,31 @@ function handleCommand(command: string | number | object): void {
   }
 
   .app-header {
-    gap: 12px;
+    min-height: 62px;
+    gap: 8px;
+  }
+
+  .brand {
+    gap: 8px;
+  }
+
+  .brand-mark {
+    width: 34px;
+    height: 34px;
+    border-radius: var(--cl-radius-sm);
+  }
+
+  .brand-text strong {
+    font-size: 14px;
+  }
+
+  .header-actions {
+    gap: 2px;
+  }
+
+  .header-actions :deep(.el-button) {
+    min-height: 44px;
+    padding-inline: 10px;
   }
 }
 </style>

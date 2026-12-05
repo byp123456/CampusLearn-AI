@@ -120,7 +120,8 @@ class RecommendApiContractTest {
         cleanUp();
         cleanExplainCache();
         recommendCircuitBreaker.reset();
-        suffix = String.valueOf(System.nanoTime()).substring(8);
+        // G4-01（M4 T4.9）：UUID 唯一后缀（原 nanoTime 末位可能撞 users.uk_users_username）
+        suffix = java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 12);
         studentId = insertUser("m3rec_stu_" + suffix, "软件工程", "[\"java\",\"spring\"]");
         teacherId = insertUser("m3rec_tea_" + suffix, null, null);
 

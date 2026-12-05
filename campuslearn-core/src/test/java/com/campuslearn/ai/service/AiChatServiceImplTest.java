@@ -344,6 +344,45 @@ class AiChatServiceImplTest {
         }
     }
 
+    /**
+     * M4 T4.4 日志脱敏抽查：成功路径与降级路径（WARN）都不得输出 question/token/password/secret 明文。
+     *
+     * <p>SQL 里常见敏感样例（密码、token、secret）直接拼入 question，断言日志中一个字节都不出现；
+     * 只允许出现 {@code questionHash=} 摘要与 {@code questionLength=} 长度。
+     */
+    @Test
+    @DisplayName("日志脱敏抽查：成功+降级路径均无 question/token/password/secret 明文，仅 questionHash")
+    void logsNeverLeakQuestionTokenPasswordOrSecret() {
+        Logger logger = (Logger) LoggerFactory.getLogger(AiChatServiceImpl.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            String sensitiveQuestion = "我的密码是 P@ssw0rd-2026，token=sk-live-secret-ABC，secret=内部签名密钥";
+            when(internalAiClient.chat(any())).thenReturn(answeredResult());
+            service.chat(request(sensitiveQuestion, null, null));
+
+            when(internalAiClient.chat(any())).thenThrow(AiServiceUnavailableException
+                    .networkFailure("POST /internal/v1/chat", new ConnectException("refused")));
+            service.chat(request(sensitiveQuestion, null, null));
+
+            String logs = appender.list.stream()
+                    .map(event -> event.getLevel() + " " + event.getFormattedMessage())
+                    .collect(Collectors.joining("\n"));
+            assertThat(logs).contains("questionHash=");
+            assertThat(logs).doesNotContain(sensitiveQuestion);
+            assertThat(logs).doesNotContain("P@ssw0rd-2026");
+            assertThat(logs).doesNotContain("sk-live-secret-ABC");
+            assertThat(logs).doesNotContain("secret=内部签名密钥");
+            assertThat(logs).doesNotContain("token=sk");
+            // 降级路径仍记录 traceId/fallbackType/内部错误类型（可排查但不泄密）
+            assertThat(logs).contains("ai chat degraded").contains("fallbackType=AI_BUSY")
+                    .contains("errorType=AiServiceUnavailableException");
+        } finally {
+            logger.detachAppender(appender);
+        }
+    }
+
     // ------------------------------------------------------------------ helpers
 
     private static AiChatRequest request(String question, Long courseId, String sessionId) {

@@ -269,12 +269,11 @@ describe('对话流消息模型（页内历史，不发后端）', () => {
     expect(message.content).not.toContain('6001')
   })
 
-  it('空态/历史文案：示例问题 + 「页内历史，刷新清空；多轮会话持久化为 P1」', () => {
+  it('空态/历史文案：示例问题 + 当前页面保留、刷新后清空', () => {
     expect(AI_WELCOME_TITLE).toContain('从一个课程问题开始')
     expect(AI_WELCOME_HINT).toContain('零基础')
-    expect(AI_HISTORY_NOTE).toContain('页内历史')
-    expect(AI_HISTORY_NOTE).toContain('刷新清空')
-    expect(AI_HISTORY_NOTE).toContain('P1')
+    expect(AI_HISTORY_NOTE).toContain('当前页面保留')
+    expect(AI_HISTORY_NOTE).toContain('刷新后清空')
   })
 
   it('消息内容读取辅助：引用/FAQ/热门课程缺省为空数组，不抛错', () => {

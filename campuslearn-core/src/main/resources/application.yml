@@ -90,6 +90,16 @@ app:
     register-per-hour: ${RATE_LIMIT_REGISTER_PER_HOUR:10}
     admin-writes-per-minute: ${RATE_LIMIT_ADMIN_PER_MINUTE:30}
     learning-progress-per-minute: ${RATE_LIMIT_LEARNING_PROGRESS_PER_MINUTE:120}
+    # M4 T4.4：M2/M3 新接口限流（契约 §1.7 扩展；按 userId 令牌桶，key 见 RateLimitService）。
+    # 推荐列表/埋点各自独立 key、默认 120 次/分钟；窗口秒数影响令牌补充速率与 Retry-After 口径。
+    recommend:
+      list-per-minute: ${RATE_LIMIT_RECOMMEND_LIST_PER_MINUTE:120}
+      events-per-minute: ${RATE_LIMIT_RECOMMEND_EVENTS_PER_MINUTE:120}
+      window-seconds: ${RATE_LIMIT_RECOMMEND_WINDOW_SECONDS:60}
+    # 质量台/FAQ 管理读操作默认 120 次/分钟（比写操作 30 次/分钟更宽）；写操作仍走 admin-writes-per-minute。
+    admin-ai:
+      read-per-minute: ${RATE_LIMIT_ADMIN_AI_READ_PER_MINUTE:120}
+      window-seconds: ${RATE_LIMIT_ADMIN_AI_WINDOW_SECONDS:60}
   session:
     ttl-seconds: ${SESSION_TTL_SECONDS:7200}
   cors:

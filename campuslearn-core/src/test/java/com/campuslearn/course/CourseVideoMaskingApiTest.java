@@ -81,11 +81,12 @@ class CourseVideoMaskingApiTest {
         jdbcTemplate.update("DELETE FROM learning_enrollments");
         jdbcTemplate.update("DELETE FROM user_learning_profiles");
         courseCache.clear();
-        String suffix = String.valueOf(System.nanoTime());
-        teacherId = insertUser("mask_teacher_" + suffix.substring(suffix.length() - 8), "TEACHER");
-        otherTeacherId = insertUser("mask_teacher2_" + suffix.substring(suffix.length() - 8), "TEACHER");
-        studentId = insertUser("mask_student_" + suffix.substring(suffix.length() - 8), "STUDENT");
-        adminId = insertUser("mask_admin_" + suffix.substring(suffix.length() - 8), "ADMIN");
+        // G4-01（M4 T4.9）：UUID 唯一后缀，避免 System.nanoTime() 末位撞 users.uk_users_username
+        String suffix = java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+        teacherId = insertUser("mask_teacher_" + suffix, "TEACHER");
+        otherTeacherId = insertUser("mask_teacher2_" + suffix, "TEACHER");
+        studentId = insertUser("mask_student_" + suffix, "STUDENT");
+        adminId = insertUser("mask_admin_" + suffix, "ADMIN");
         courseId = insertCourse("视频裁剪课程_" + suffix, teacherId);
         insertChapter(courseId, "试看章节", 1, FREE_URL, true);
         insertChapter(courseId, "付费章节", 2, PAID_URL, false);

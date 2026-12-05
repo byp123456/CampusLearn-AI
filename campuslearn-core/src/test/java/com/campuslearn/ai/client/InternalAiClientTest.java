@@ -781,6 +781,45 @@ class InternalAiClientTest {
         server.verify();
     }
 
+    @Test
+    @DisplayName("chat 失败日志：出站请求体含 question 明文，但日志只含 traceId/路径/状态，不含 question/secret/签名")
+    void chat_logsNeverLeakQuestionOrCredentialsOnFailure() {
+        Logger logger = (Logger) LoggerFactory.getLogger(InternalAiClientImpl.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            TraceContext.set("trace-chat-log-0001");
+            AtomicReference<String> sentBody = new AtomicReference<>();
+            server.expect(request -> {
+                sentBody.set(new String(((MockClientHttpRequest) request).getBodyAsBytes(),
+                        java.nio.charset.StandardCharsets.UTF_8));
+                AiSignatureVerifier.assertSigned(request, SECRET);
+            }).andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE)
+                    .contentType(JSON_UTF8)
+                    .body("{\"code\":7002,\"message\":\"AI 服务暂不可用\",\"data\":null,"
+                            + "\"traceId\":\"trace-chat-log-0001\"}"));
+
+            String sensitiveQuestion = "我的密码P@ssw0rd，token=sk-live-secret-ABC";
+            assertThrows(AiServiceException.class, () -> client.chat(
+                    new AiChatCommand(10001L, sensitiveQuestion, null, List.of(20001L), null, null)));
+
+            String logs = appender.list.stream()
+                    .map(ILoggingEvent::getFormattedMessage)
+                    .collect(Collectors.joining("\n"));
+            assertThat(logs).contains("trace-chat-log-0001").contains("/internal/v1/chat");
+            assertThat(logs).doesNotContain(sensitiveQuestion);
+            assertThat(logs).doesNotContain("P@ssw0rd");
+            assertThat(logs).doesNotContain("sk-live-secret-ABC");
+            assertThat(logs).doesNotContain(SECRET);
+            assertThat(sentBody.get()).contains(sensitiveQuestion);
+            server.verify();
+        } finally {
+            logger.detachAppender(appender);
+            TraceContext.clear();
+        }
+    }
+
     // ------------------------------------------------------------------ helpers
 
     private static String okEnvelope(String dataJson) {

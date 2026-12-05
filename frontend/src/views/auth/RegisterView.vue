@@ -114,14 +114,14 @@ async function handleSubmit(): Promise<void> {
         <span class="auth-brand-mark" aria-hidden="true">C</span>
         <span>CampusLearn AI</span>
       </router-link>
-      <h1 class="auth-intro-title">加入校园里<br />最懂你的学习平台</h1>
+      <h2 class="auth-intro-title">建立你的<br />校园学习账号</h2>
       <p class="auth-intro-copy">
-        注册后即可浏览课程、购买学习；教师与运营账号由管理员分配角色。
+        注册后可以浏览课程、开始学习并查看订单。教师与运营账号由管理员分配角色。
       </p>
       <ul class="intro-list">
         <li><span class="intro-dot" aria-hidden="true" />用户名 4–32 位，仅字母、数字与下划线</li>
         <li><span class="intro-dot" aria-hidden="true" />密码 8–64 位，需同时包含大小写字母与数字</li>
-        <li><span class="intro-dot" aria-hidden="true" />兴趣标签最多 10 个，用于后续推荐（M3）</li>
+        <li><span class="intro-dot" aria-hidden="true" />兴趣标签最多 10 个，可帮助完善推荐</li>
       </ul>
     </section>
 
@@ -138,7 +138,7 @@ async function handleSubmit(): Promise<void> {
           type="error"
           :closable="false"
           show-icon
-          title="提交未通过服务端校验"
+          title="请检查以下字段"
         >
           <ul>
             <li v-for="item in serverErrors" :key="`${item.field}-${item.reason}`">
@@ -226,7 +226,7 @@ async function handleSubmit(): Promise<void> {
           </div>
 
           <el-button class="auth-submit" type="primary" native-type="submit" :loading="submitting">
-            注册
+            创建账号
           </el-button>
         </el-form>
 
@@ -251,7 +251,7 @@ async function handleSubmit(): Promise<void> {
 }
 
 .auth-hints span.passed {
-  color: #15803d;
+  color: var(--cl-success);
   font-weight: 500;
 }
 

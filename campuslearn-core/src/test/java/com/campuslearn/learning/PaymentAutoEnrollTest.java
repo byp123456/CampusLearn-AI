@@ -73,13 +73,14 @@ class PaymentAutoEnrollTest {
         jdbcTemplate.update("DELETE FROM learning_enrollments");
         jdbcTemplate.update("DELETE FROM user_learning_profiles");
         failingCourseStatsApi.failNext.set(false);
-        String suffix = String.valueOf(System.nanoTime());
-        userId = insertUser("pay_learn_" + suffix.substring(suffix.length() - 8));
+        // G4-01（M4 T4.9）：UUID 唯一后缀，避免 System.nanoTime() 末位撞 users.uk_users_username
+        String suffix = java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+        userId = insertUser("pay_learn_" + suffix);
         courseId = insertCourse("支付开通课程_" + suffix, userId);
         insertChapter(courseId, "第一章", 1);
         insertChapter(courseId, "第二章", 2);
-        orderNo = "PA" + suffix.substring(suffix.length() - 12);
-        paymentNo = "PM" + suffix.substring(suffix.length() - 12);
+        orderNo = "PA" + suffix;
+        paymentNo = "PM" + suffix;
         orderId = insertPendingOrder(userId, courseId, orderNo, 9900);
     }
 

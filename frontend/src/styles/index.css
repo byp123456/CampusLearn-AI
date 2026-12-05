@@ -7,16 +7,44 @@
   --cl-primary-dark: #1d4ed8;
   --cl-primary-soft: #eff6ff;
   --cl-accent: #7c3aed;
+  --cl-accent-soft: #f5f3ff;
   --cl-ink: #0f172a;
   --cl-text: #334155;
-  --cl-muted: #64748b;
-  --cl-border: #e2e8f0;
+  --cl-muted: #526174;
+  --cl-border: #dbe3ed;
+  --cl-border-strong: #c8d3e1;
   --cl-bg: #f5f7fb;
   --cl-surface: #ffffff;
-  --cl-radius-lg: 18px;
-  --cl-radius: 12px;
+  --cl-surface-subtle: #f8fafc;
+  --cl-header-bg: rgb(255 255 255 / 92%);
+  --cl-success: #15803d;
+  --cl-success-soft: #f0fdf4;
+  --cl-warning: #b45309;
+  --cl-warning-soft: #fffbeb;
+  --cl-danger: #b91c1c;
+  --cl-danger-soft: #fef2f2;
+  --cl-info: #0369a1;
+  --cl-info-soft: #f0f9ff;
+  --cl-focus: #2563eb;
+  --cl-overlay: rgb(15 23 42 / 48%);
+  --cl-space-1: 4px;
+  --cl-space-2: 8px;
+  --cl-space-3: 12px;
+  --cl-space-4: 16px;
+  --cl-space-5: 20px;
+  --cl-space-6: 24px;
+  --cl-space-7: 28px;
+  --cl-space-8: 32px;
+  --cl-space-9: 48px;
+  --cl-space-10: 64px;
+  --cl-radius-sm: 8px;
+  --cl-radius: 10px;
+  --cl-radius-lg: 12px;
+  --cl-radius-xl: 18px;
   --cl-shadow-sm: 0 1px 2px rgb(15 23 42 / 6%), 0 4px 12px rgb(15 23 42 / 4%);
-  --cl-shadow-md: 0 12px 32px rgb(15 23 42 / 8%);
+  --cl-shadow-md: 0 10px 28px rgb(15 23 42 / 9%);
+  --cl-shadow-focus: 0 0 0 4px rgb(37 99 235 / 14%);
+  --cl-z-header: 20;
 
   /* Element Plus 主色对齐品牌色 */
   --el-color-primary: #2563eb;
@@ -27,6 +55,23 @@
   --el-color-primary-light-9: #e9effd;
   --el-color-primary-dark-2: #1e4fbc;
   --el-border-radius-base: 10px;
+  --el-component-size: 44px;
+  --el-component-size-large: 48px;
+  --el-component-size-small: 32px;
+  --el-pagination-button-width: 44px;
+  --el-pagination-button-height: 44px;
+  --el-pagination-button-width-small: 36px;
+  --el-pagination-button-height-small: 36px;
+  --el-pagination-button-width-large: 44px;
+  --el-pagination-button-height-large: 44px;
+  --el-border-color: var(--cl-border);
+  --el-border-color-light: var(--cl-border);
+  --el-border-color-lighter: #e8edf3;
+  --el-text-color-primary: var(--cl-ink);
+  --el-text-color-regular: var(--cl-text);
+  --el-text-color-secondary: var(--cl-muted);
+  --el-fill-color-blank: var(--cl-surface);
+  --el-bg-color: var(--cl-surface);
   --el-font-family: 'Inter', 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif;
 }
 
@@ -45,7 +90,7 @@ body,
 body {
   margin: 0;
   font-family: var(--el-font-family);
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.6;
   color: var(--cl-text);
   background: var(--cl-bg);
@@ -61,6 +106,13 @@ p {
   margin: 0;
 }
 
+h1,
+h2,
+h3,
+h4 {
+  letter-spacing: 0;
+}
+
 a {
   color: inherit;
   text-decoration: none;
@@ -68,6 +120,11 @@ a {
 
 button {
   font: inherit;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
 }
 
 ul,
@@ -81,27 +138,82 @@ ol {
   min-height: 100vh;
 }
 
+:where(a, button, input, textarea, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--cl-focus);
+  outline-offset: 2px;
+}
+
+.el-button:focus-visible,
+.el-input__wrapper:focus-within,
+.el-select__wrapper.is-focused,
+.el-textarea__inner:focus {
+  outline: 2px solid var(--cl-focus);
+  outline-offset: 2px;
+  box-shadow: var(--cl-shadow-focus);
+}
+
+.el-pagination button:focus-visible {
+  outline: 2px solid var(--cl-focus);
+  outline-offset: 2px;
+}
+
+.el-button {
+  min-height: 44px;
+  transition: transform 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
+}
+
+#app .el-input__wrapper,
+#app .el-select__wrapper {
+  min-height: 44px;
+}
+
+.el-pagination.el-pagination {
+  --el-pagination-button-width: 44px;
+  --el-pagination-button-height: 44px;
+}
+
+.el-pagination .el-pager li,
+.el-pagination .btn-prev,
+.el-pagination .btn-next {
+  min-width: 44px;
+  height: 44px;
+}
+
+body.el-popup-parent--hidden {
+  overflow: hidden;
+}
+
+.el-button:active {
+  transform: translateY(1px);
+}
+
+::selection {
+  color: var(--cl-ink);
+  background: var(--cl-primary-soft);
+}
+
 /* ------------------------------- 布局与通用块 ------------------------------- */
 
 .page {
   width: min(1180px, 100%);
   margin: 0 auto;
-  padding: 28px clamp(16px, 3vw, 32px) 48px;
+  padding: 28px clamp(16px, 3vw, 32px) 56px;
 }
 
 .page-header {
   display: flex;
-  align-items: flex-end;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
-  margin-bottom: 20px;
+  margin-bottom: 24px;
 }
 
 .page-title {
-  font-size: 26px;
+  font-size: 28px;
   font-weight: 700;
-  letter-spacing: -0.02em;
+  letter-spacing: 0;
+  line-height: 1.25;
   color: var(--cl-ink);
 }
 
@@ -109,6 +221,7 @@ ol {
   margin-top: 6px;
   color: var(--cl-muted);
   font-size: 14px;
+  line-height: 1.65;
 }
 
 .surface {
@@ -130,7 +243,7 @@ ol {
 .price {
   font-variant-numeric: tabular-nums;
   font-weight: 700;
-  color: #dc2626;
+  color: var(--cl-danger);
 }
 
 .trace-hint {
@@ -143,7 +256,7 @@ ol {
 .trace-hint code {
   padding: 2px 6px;
   border-radius: 6px;
-  background: #f1f5f9;
+  background: var(--cl-surface-subtle);
   font-family: 'JetBrains Mono', Consolas, monospace;
 }
 
@@ -159,9 +272,52 @@ ol {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  :root {
+    --el-transition-duration: 0s;
+  }
+
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto;
+  }
+
   .page-fade-enter-active,
   .page-fade-leave-active {
     transition: none;
+  }
+
+  .el-button {
+    transition: none;
+  }
+
+  .el-button:active {
+    transform: none;
+  }
+
+  .el-drawer,
+  .el-drawer-fade-enter-active,
+  .el-drawer-fade-leave-active {
+    transition: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .page {
+    padding: 20px 14px 44px;
+  }
+
+  .page-header {
+    align-items: stretch;
+  }
+
+  .page-title {
+    font-size: 24px;
+  }
+
+  .page-header > .el-button {
+    width: 100%;
+    min-height: 44px;
   }
 }
 
@@ -206,6 +362,7 @@ ol {
   align-items: center;
   gap: 12px;
   width: fit-content;
+  min-height: 44px;
   color: #fff;
   font-size: 18px;
   font-weight: 700;
@@ -216,7 +373,7 @@ ol {
   width: 42px;
   height: 42px;
   place-items: center;
-  border-radius: 13px;
+  border-radius: var(--cl-radius);
   background: linear-gradient(135deg, #60a5fa, #a78bfa);
   color: #0f172a;
   font-size: 22px;
@@ -229,9 +386,9 @@ ol {
   max-width: 520px;
   color: #fff;
   font-size: clamp(30px, 3.6vw, 46px);
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.22;
-  letter-spacing: -0.03em;
+  letter-spacing: 0;
 }
 
 .auth-intro-copy {
@@ -280,7 +437,7 @@ ol {
 .auth-card {
   width: min(440px, 100%);
   padding: 32px;
-  border-radius: 22px;
+  border-radius: var(--cl-radius-xl);
   background: var(--cl-surface);
   border: 1px solid var(--cl-border);
   box-shadow: var(--cl-shadow-md);
@@ -299,8 +456,8 @@ ol {
 .auth-card-header h1 {
   color: var(--cl-ink);
   font-size: 24px;
-  font-weight: 750;
-  letter-spacing: -0.02em;
+  font-weight: 700;
+  letter-spacing: 0;
 }
 
 .auth-card-header p {
@@ -349,7 +506,7 @@ ol {
   margin: 2px 0 6px;
   padding: 10px 12px;
   border-radius: 10px;
-  background: #f8fafc;
+  background: var(--cl-surface-subtle);
   color: var(--cl-muted);
   font-size: 12px;
 }
@@ -401,8 +558,8 @@ ol {
   padding: 24px;
   place-items: center;
   background:
-    radial-gradient(circle at 20% 18%, #dbeafe, transparent 38%),
-    radial-gradient(circle at 82% 82%, #ede9fe, transparent 40%),
+    radial-gradient(circle at 20% 18%, var(--cl-primary-soft), transparent 38%),
+    radial-gradient(circle at 82% 82%, var(--cl-accent-soft), transparent 40%),
     var(--cl-bg);
 }
 
@@ -427,7 +584,7 @@ ol {
   margin-top: 10px;
   color: var(--cl-ink);
   font-size: 22px;
-  font-weight: 750;
+  font-weight: 700;
 }
 
 .error-desc {

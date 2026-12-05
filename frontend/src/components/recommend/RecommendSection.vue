@@ -253,8 +253,8 @@ onBeforeUnmount(() => {
   margin-top: 4px;
   color: var(--cl-ink);
   font-size: 19px;
-  font-weight: 800;
-  letter-spacing: -0.01em;
+  font-weight: 700;
+  letter-spacing: 0;
 }
 
 .recommend-hint {
@@ -274,19 +274,19 @@ onBeforeUnmount(() => {
   flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--cl-border);
-  border-radius: var(--cl-radius);
+  border-radius: var(--cl-radius-sm);
   background: var(--cl-surface);
   transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
 }
 
 .recommend-card:hover {
   transform: translateY(-2px);
-  border-color: #c7d7fb;
+  border-color: var(--cl-border-strong);
   box-shadow: var(--cl-shadow-sm);
 }
 
 .recommend-card:focus-visible {
-  outline: 2px solid var(--cl-primary);
+  outline: 2px solid var(--cl-focus);
   outline-offset: 2px;
 }
 
@@ -295,22 +295,25 @@ onBeforeUnmount(() => {
   height: 96px;
   place-items: center;
   overflow: hidden;
-  background: linear-gradient(135deg, #dbeafe, #ede9fe);
+  background: linear-gradient(135deg, var(--cl-primary-soft), var(--cl-accent-soft));
 }
 
 .recommend-cover img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  transition: transform 0.22s ease;
+}
+
+.recommend-card:hover .recommend-cover img {
+  transform: scale(1.02);
 }
 
 .recommend-cover-fallback {
   font-size: 30px;
-  font-weight: 800;
-  background: linear-gradient(135deg, #3b82f6, #8b5cf6);
-  background-clip: text;
+  font-weight: 700;
   -webkit-background-clip: text;
-  color: transparent;
+  color: var(--cl-primary);
 }
 
 .recommend-body {
@@ -328,7 +331,7 @@ onBeforeUnmount(() => {
   -webkit-line-clamp: 2;
   color: var(--cl-ink);
   font-size: 14px;
-  font-weight: 650;
+  font-weight: 700;
   line-height: 1.4;
 }
 
@@ -354,7 +357,7 @@ onBeforeUnmount(() => {
 
 .recommend-price {
   margin-top: auto;
-  color: #dc2626;
+  color: var(--cl-danger);
   font-size: 16px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -371,7 +374,14 @@ onBeforeUnmount(() => {
   }
 
   .recommend-grid {
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .recommend-card,
+  .recommend-cover img {
+    transition: none;
   }
 }
 </style>

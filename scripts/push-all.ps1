@@ -5,7 +5,7 @@
 
 .DESCRIPTION
     1) 将 master 的完整历史推送到 Gitee（origin）。
-    2) 取当前 HEAD 的代码树生成一条干净的 squash 提交，追加到 GitHub 的 main：
+    2) 取当前 HEAD 的代码树生成一条干净的 squash 提交，追加到 GitHub 的 master：
        - 剔除个人文档 docs/resume/（不进公开仓库）；
        - 提交信息缺省时自动汇总“上次同步点之后的提交标题”；
        - 同步点记录在 .git/portfolio-sync-head，重复运行不会产生空提交。
@@ -74,7 +74,7 @@ if ($SkipGitHub) {
 }
 
 # ---------- 2. GitHub：干净快照 ----------
-Write-Host '[2/2] GitHub: build clean snapshot and sync github/main ...'
+Write-Host '[2/2] GitHub: build clean snapshot and sync github/master ...'
 
 # 2.1 生成干净代码树（临时索引，不污染工作区与暂存区）
 $tempIndex = Join-Path ([System.IO.Path]::GetTempPath()) ("cl-index-" + [guid]::NewGuid().ToString('N'))
@@ -105,11 +105,11 @@ if ($lastSync -eq $head) {
     return
 }
 
-# 2.2 取 GitHub main 当前指向作为父提交（首次推送时为空）
+# 2.2 取 GitHub master 当前指向作为父提交（首次推送时为空）
 $parent = $null
 if (-not $DryRun) {
-    & git fetch --quiet github main 2>$null | Out-Null
-    $probe = & git rev-parse --verify --quiet 'refs/remotes/github/main' 2>$null
+    & git fetch --quiet github master 2>$null | Out-Null
+    $probe = & git rev-parse --verify --quiet 'refs/remotes/github/master' 2>$null
     if ($LASTEXITCODE -eq 0 -and $probe) {
         $parent = ($probe | Select-Object -First 1).Trim()
     }
@@ -169,8 +169,8 @@ if ($DryRun) {
 }
 
 # 2.4 推送并记录同步点
-$pushOut = & git push github ("{0}:refs/heads/main" -f $newCommit) 2>&1
-if ($LASTEXITCODE -ne 0) { throw ("git push github main failed: {0}" -f ($pushOut -join [Environment]::NewLine)) }
+$pushOut = & git push github ("{0}:refs/heads/master" -f $newCommit) 2>&1
+if ($LASTEXITCODE -ne 0) { throw ("git push github master failed: {0}" -f ($pushOut -join [Environment]::NewLine)) }
 Write-Host (($pushOut | Out-String).Trim())
 Set-Content -LiteralPath $markerPath -Value $head -Encoding ascii
 Write-Host 'GitHub sync done.'

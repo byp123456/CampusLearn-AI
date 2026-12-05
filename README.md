@@ -1,128 +1,167 @@
 # CampusLearn AI
 
-AI 增强的在线教育/校园服务平台。架构为**模块化单体 + 独立 ai-service**。
+> AI 增强的在线教育 / 校园服务平台：模块化单体业务系统 + 独立 AI 服务（RAG 答疑、可解释推荐、AI 质量运营）。
 
-- 业务单体 `campuslearn-core`：用户 / 课程 / 订单 / 学习（模块间 Java 接口调用，逻辑隔离）
-- AI 服务 `ai-service`：答疑 RAG + 推荐重排（M2 文档/依赖已就绪，工程待 G1 审批后创建）
-- 当前状态：M0、M1、M1.5（前端）、M1.6（资料/角色/文件）、M1.7（学习模块）已发布；M1.8 教师学习管理 G4 r2 PASS / G5 r2 APPROVE / G6 门禁通过（G7 经用户 2026-12-02 指示跳过，发布审批延后追认）；**M2 AI 答疑 G4 r2 PASS / G5 r2 APPROVE / G6 门禁通过（2026-12-03）**，真实评测 P 引用 100%（74/74）/ N 兜底 100%（26/26）/ E2E 5/5；业务 **459** / ai-service **256** / 前端 **404 tests** 全绿；OpenAPI v1.4.0（45 路径/53 操作）；**待 G7 人类审批**（语料/P 集抽检、FAQ 9 条口径、风险接受）。
+[![Java](https://img.shields.io/badge/Java-21%20LTS-007396?logo=openjdk&logoColor=white)](#技术栈)
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.3.13-6DB33F?logo=springboot&logoColor=white)](#技术栈)
+[![Vue](https://img.shields.io/badge/Vue-3-4FC08D?logo=vuedotjs&logoColor=white)](#技术栈)
+[![Tests](https://img.shields.io/badge/tests-622%20%7C%20319%20%7C%20493-success)](#测试与质量)
+[![Status](https://img.shields.io/badge/status-M4%20hardening%20·%20G6%20passed-blue)](#里程碑与门禁)
 
-## 模块状态
+## 项目简介
 
-| 模块 | 状态 | 说明 |
-| --- | --- | --- |
-| 用户 `user` | ✅ 已实现 | 认证/会话/资料（用户名/邮箱/密码/头像）/角色/冻结注销 |
-| 课程 `course` | ✅ 已实现 | 列表/详情/CRUD/上下架/预览文档/章节课时/免费试看/视频/文件上传 |
-| 订单 `order` | ✅ 已实现 | 下单幂等/支付回调/取消/退款/状态机/课程销量统计 |
-| 学习 `learning` | ✅ 已实现（M1.7） | 选课/开通、章节进度幂等、学习记录、完成状态、学习行为画像（outbox） |
-| 教师学习管理（M1.8） | ✅ 编码/G4 r2/G5 r2/G6 完成；G7 跳过待追认 | 章节 CRUD/排序/软删 `force`、试看/视频、学生学习进度、销量/学习人数 |
-| AI 答疑 `ai-service`（M2） | ✅ 编码完成，G4 r2 / G5 r2 / G6 通过，待 G7 | RAG 入库/检索/引用/置信度/兜底 + 低置信缓存/质量数据 + Resilience4j 韧性 + admin RAG/FAQ API + 对话流 `/ai` 页；评测 P 引用 100% / N 兜底 100% / E2E 5/5 |
-| 推荐与质量运营（M3） | 🚧 G4 r2/G5 r2 通过、G6 门禁通过，待 G7 | 冷启动推荐、行为相似、异步 LLM 解释、埋点、AI 质量台/FAQ 运营（业务 558 / ai 319 / 前端 491 tests；E2E 8/8） |
-| 运营后台 `admin` | 🚧 基础 API 已有，UI 部分 P1 | 用户/订单/课程/审计（M1）；RAG/FAQ 管理 API（M2）；质量台/FAQ 管理 UI 未做 |
+CampusLearn AI 是一个面向高校场景的在线学习平台，包含课程购买、学习进度、教师课程管理、AI 答疑、推荐与 AI 运营后台。项目按**模块化单体 + 独立 ai-service**实现，强调工程门禁、真实中间件集成测试、AI 引用与降级可执行性。
 
-## 技术栈（版本锁定，见 `AGENTS.md` §2）
+**核心亮点**
 
-Java 21 · Spring Boot 3.3.13 · Maven 3.9.9（走 `mvnw`）· MySQL 8.0 · Redis · MyBatis-Plus（M1 引入）· Flyway（M1 引入）
+- **RAG 答疑**：检索 → 引用来源 → 置信度判断 → 低置信兜底（FAQ / 热门课程 / AI_BUSY），无引用回答视为不合格；
+- **AI 可靠性**：DashScope 超时/熔断/降级，业务主链路不依赖 AI；独立 `ai-service` 不直连业务库；
+- **可解释推荐**：冷启动标签/专业/热门规则 → 行为相似 → LLM 仅做异步 Top-5 重排与解释（主响应不阻塞）；
+- **学习一致性**：章节进度唯一索引 + 服务端单调合并、完成状态不可逆、画像 outbox 异步聚合；
+- **AI 运营闭环**：低置信 query → 质量台 → 加入 FAQ → 兜底命中；
+- **前端 UX 优化**：统一设计 token、响应式 Shell、可访问性/对比度/触控尺寸、减少动效与移动端筛选体验（2026-12-06）。
 
-## 本地环境
+## 功能模块
 
-| 项 | 值 |
+| 端 | 能力 |
 | --- | --- |
-| JDK 21 | `D:\JAVA\java\jdk-21_windows-x64_bin\jdk-21.0.12.1` |
-| Maven | `D:\JAVA\apache-maven-3.9.9` |
-| 环境变量 | `.env.local`（gitignored，含 DB/Redis/密钥） |
-| MySQL | `127.0.0.1:3306`，库 `campuslearn` / `campuslearn_test` |
-| PostgreSQL + pgvector | `127.0.0.1:5432`（PG 18.7，`D:\PostgreSQL18`），库 `campuslearn_ai` / `campuslearn_ai_test`；pgvector 0.8.7 已启用 |
-| Redis | M1 起用本机 3.2.100（D-04），交付基线 7.x |
+| 学生端 | 注册登录、课程中心/筛选/详情、免费试看、购买（mock-pay）、我的学习、章节进度、AI 答疑（`/ai`）、推荐/相关课程、订单 |
+| 教师端 | 课程 CRUD/上下架、章节课时 CRUD/排序/软删、试看/视频、RAG 文档管理、FAQ、学生学习进度 |
+| 运营/管理端 | 用户/课程/订单/审计、RAG/FAQ 管理、AI 质量台（低置信列表/指标/加入 FAQ） |
+| AI 服务 | 内部签名 API、RAG ingest/search、chat 编排、引用/置信度/兜底、异步推荐重排、质量数据与指标 |
 
-每条构建命令显式注入 JDK 21：
+## 架构
 
-```powershell
-$env:JAVA_HOME='D:\JAVA\java\jdk-21_windows-x64_bin\jdk-21.0.12.1'
-$env:Path="$env:JAVA_HOME\bin;D:\JAVA\apache-maven-3.9.9\bin;$env:Path"
+```mermaid
+flowchart LR
+  FE[Vue 3 SPA<br/>学生端 · 教师端 · 管理端] -->|/api/v1| BIZ[campuslearn-core<br/>模块化单体]
+  BIZ -->|内部 HMAC<br/>/internal/v1| AI[ai-service<br/>RAG · Chat · Recommend · Quality]
+  BIZ --> MySQL[(MySQL 8<br/>业务主数据)]
+  BIZ --> Redis[(Redis<br/>会话 · 限流 · 缓存)]
+  BIZ --> OSS[(阿里云 OSS<br/>课程文件/视频)]
+  AI --> PG[(PostgreSQL + pgvector<br/>知识库/FAQ/质量数据)]
+  AI --> DS[DashScope<br/>qwen-plus]
 ```
 
-本机一键注入 JDK 21 与 `.env.local` 环境变量（Maven 使用全局 `~/.m2/settings.xml` 配置的本地仓库，无需重定向）：
+**边界原则**：业务模块之间只经 `*/api` 接口调用，不跨模块 JOIN/Mapper；`ai-service` 不持有业务主数据；学习写链路不调用 AI/推荐；推荐只读学习画像。
+
+## 技术栈
+
+| 类别 | 选型 |
+| --- | --- |
+| 后端 | Java 21 LTS · Spring Boot 3.3.13 · MyBatis-Plus · Flyway · Maven Wrapper |
+| 数据库/缓存 | MySQL 8.0 · Redis（开发 3.2 / 交付基线 7.x）· PostgreSQL 18 + pgvector 0.8.7 |
+| AI | Spring AI Alibaba 1.0.0-M6.1 · Spring AI 1.0.0-M6 · DashScope qwen-plus · Resilience4j 2.2.0 |
+| 前端 | Vue 3 · TypeScript · Vite · Element Plus · Pinia · Vitest · Playwright |
+| 工程 | 内部 HMAC 签名 · 统一错误体/traceId · JUnit 5 + Mockito · 真实 MySQL/Redis/PG 集成测试 |
+
+## 里程碑与门禁
+
+| 里程碑 | 内容 | 状态 |
+| --- | --- | --- |
+| M0 / M1 / M1.5 / M1.6 | 底座、业务闭环、前端 MVP、资料/角色/文件 | ✅ 已发布 |
+| M1.7 学习模块 | 选课/进度幂等/学习记录/完成状态/画像 outbox | ✅ 已发布 |
+| M1.8 教师学习管理 | 章节/试看/视频/学生进度/销量统计 | ✅ 已发布（G7 2026-12-05） |
+| M2 AI 答疑 | RAG、引用、置信度兜底、韧性、RAG/FAQ 管理 | ✅ 已发布（G7 2026-12-05） |
+| M3 推荐与运营 | 冷启动/行为推荐、异步 LLM 解释、埋点、质量台/FAQ UI | ✅ 已发布（G7 2026-12-05） |
+| M4 硬化答辩 | 交付包、安全回归、压测、故障演练、Playwright、可观测 | 🚧 G6 通过，待 G7 发布签收 |
+
+- 契约：`Implements.md` / OpenAPI **v1.5.2**；业务 Flyway **V1–V12**，ai-service Flyway **V1–V3**；
+- 详细门禁记录见 [`docs/01-process.md`](docs/01-process.md)、[`docs/evidence/M4-gate.md`](docs/evidence/M4-gate.md)。
+
+## 前端 UX 优化（2026-12）
+
+- 设计系统：[`docs/design-system/campuslearn-ai/MASTER.md`](docs/design-system/campuslearn-ai/MASTER.md)（颜色/字体/间距/组件规范，拒绝 Claymorphism 等不适配风格）；
+- 优化方法论/规则/执行清单：[`docs/frontend/`](docs/frontend/)；
+- 范围：全局 token、Shell 响应式导航、课程中心/卡片、我的学习、AI 答疑、订单列表、认证页文案；
+- 可访问性：`skip link`、抽屉焦点恢复/背景滚动锁、`prefers-reduced-motion`、44px 触控尺寸、对比度 ≥ 4.5:1；
+- 证据：[`docs/evidence/FE-ux-shell.md`](docs/evidence/FE-ux-shell.md)（type-check/test 493/build 全绿，375–1440 无横向溢出）；
+- 新增测试：`frontend/src/layouts/MainLayout.spec.ts`（移动导航开关/滚动锁/路由切换关闭）。
+
+## 快速开始
+
+前置：JDK 21、Node 20+、MySQL 8、Redis、PostgreSQL 18 + pgvector、可选 DashScope Key；环境变量放 `.env.local`（不入库）。
 
 ```powershell
+# 1) 注入 JDK 21 与 .env.local
 . .\scripts\mvn-env.ps1
-```
 
-## 构建与验证
-
-```powershell
-.\mvnw.cmd clean compile
-.\mvnw.cmd test
-.\mvnw.cmd verify
+# 2) 构建 / 测试业务单体
+.\mvnw.cmd clean test
 .\mvnw.cmd clean package
+
+# 3) ai-service（独立 Maven 工程，默认 8081）
+cd ai-service
+.\mvnw.cmd clean verify
+.\mvnw.cmd spring-boot:run -Dspring-boot.run.profiles=local
+
+# 4) 业务单体（默认 local，8080）
+java -jar ..\campuslearn-core\target\campuslearn-core-0.1.0-SNAPSHOT.jar
+
+# 5) 前端（Vite 默认 5173）
+cd ..\frontend
+npm install
+npm run dev
 ```
 
-红线：禁止 `-DskipTests`；集成测试必须真实中间件（禁止 H2）；新增/修改 SQL 附 `EXPLAIN`。
+关键环境变量（仅键名）：`DB_*`、`REDIS_*`、`AI_PG_*`、`INTERNAL_SIGN_SECRET`、`DASHSCOPE_API_KEY`、`OSS_*`、`DEV_*_PASSWORD`；完整清单见 [`docs/00-environment.md`](docs/00-environment.md)。
 
-## 运行
+## 测试与质量
 
-后端**默认 profile = `local`**（`application.yml: spring.profiles.default`），IDEA 直接 Run 或 `java -jar` 即可：
+| 套件 | 结果 |
+| --- | --- |
+| 业务单体（JUnit + 真实 MySQL/Redis） | **622 tests**，0 fail / 0 skip（G4 连续 5 轮） |
+| ai-service（真实 PG + MockMvc/签名） | **319 tests**，0 fail / 0 skip |
+| 前端（Vitest） | **64 files / 493 tests** |
+| 端到端 | M3 E2E 8/8；M4 Playwright **5/5**（系统 Edge channel） |
+| 压测/演练 | 普通读 P95 4–41ms；AI 停机：答疑 200+AI_BUSY、推荐规则结果、核心接口 200；重启 9s 恢复 |
+| 安全 | 新接口限流、安全头、越权矩阵 45 例、日志脱敏、密钥/依赖扫描 |
 
-```powershell
-# 方式 1：IDEA 直接 Run CampusLearnApplication（无需配置 active profile）
-# 方式 2：命令行
-java -jar campuslearn-core\target\campuslearn-core-0.1.0-SNAPSHOT.jar
+**红线**：禁止 `-DskipTests`、禁止 H2 冒充真实中间件、新增/修改 SQL 附 `EXPLAIN`。
 
-# 生产/演示关闭模拟支付与开发数据种子：显式指定 prod
-java -jar campuslearn-core\target\campuslearn-core-0.1.0-SNAPSHOT.jar --spring.profiles.active=prod
+环境型红门禁（已由用户书面接受）：Docker/Testcontainers 未安装、Redis 7.x 未安装（开发 3.2）、Playwright chromium 下载阻塞（改用系统 Edge）、OSS 公共读；详见 M4 G7 清单。
+
+## 目录结构
+
+```text
+campuslearn-core/     业务单体（user/course/order/learning/recommend/ai + 管理端 API）
+ai-service/           独立 AI 服务（chat/rag/recommend/faq/quality + Flyway）
+frontend/             Vue 3 SPA（学生端/教师端/管理端 + E2E）
+scripts/              环境注入、E2E、压测、故障演练、交付打包、双仓库同步
+docs/                 规格/计划/决策/证据/审查/OpenAPI/前端设计系统
+delivery/             里程碑交付包（本地生成，不入库）
 ```
 
-健康检查：`GET /actuator/health/liveness`、`GET /actuator/health/readiness`。
+## 文档索引
 
-### 支付 → 学习（自动开通）
-
-支付成功（模拟支付或真实回调）后，订单事件会在事务提交后自动创建学习档案，课程立即出现在「我的学习」，无需手动选课；订单详情页同样提供「去学习」入口（幂等，可补偿历史已支付订单）。
-
-### 模拟支付（本地演示，D-FE-04）
-
-- 后端 `local` profile 注册 `POST /api/v1/orders/{orderId}/mock-pay`（复用真实回调+HMAC 验签链路）。
-- 前端 `npm run dev`（`.env.development`: `VITE_APP_ENV=local`）在订单详情页显示「模拟支付」按钮（仅 `PENDING_PAYMENT` 订单）。
-- 生产构建（`npm run build`）会常量折叠掉该入口，后端 `prod` profile 下该路由不存在（404/3001）。
-- 操作流程：课程详情 → 立即购买（生成 PENDING 订单）→ 我的订单 → 订单详情 → 「模拟支付」→ 状态变为 PAID。
-
-## 测试现状
-
-- 后端：**58 个测试类 / 322 tests**（M1.8 G5 修复轮实测：`mvnw clean test` 0 fail / 0 error / 0 skip）；集成测试使用本机真实 MySQL 8 + Redis 3.2（D-01/D-04，Testcontainers 待 Docker）。
-- 前端：52 个 `*.spec.ts` / **347 用例**；`npm run type-check && npm run test && npm run build` 全绿。
-- 门禁：M1/M1.5/M1.6/M1.7 已 G7 发布；M1.8 G5 修复轮完成（待 G4 r2 全量复跑 + G5 复审 + G7 追认 D-L-18～22）；M2 待 G1 审批（见 `docs/01-process.md` §8）。
-
-## 文档
-
-- 项目契约：[AGENTS.md](AGENTS.md)
-- 技术选型：[TECH_STACK.md](TECH_STACK.md)
-- 需求规格：[CampusLearn_AI_PRD.md](CampusLearn_AI_PRD.md)（v1.1；学习/教师学习管理见 §4.3 / §6.9 / §6.10）
-- 接口契约：[Implements.md](Implements.md)（v1.3.1）· OpenAPI：[docs/openapi/v1.yaml](docs/openapi/v1.yaml)（v1.3.1）
-- 学习模块 Spec / 计划：[docs/spec/M1.7-learning.md](docs/spec/M1.7-learning.md) · [docs/plan/M1.7-tdd.md](docs/plan/M1.7-tdd.md)
-- M3 推荐与运营 Spec / 计划：[docs/spec/M3-recommend.md](docs/spec/M3-recommend.md) · [docs/plan/M3-tdd.md](docs/plan/M3-tdd.md)（待 G1）
-- **M2 AI 答疑 Spec / 计划 / 评测集**：[docs/spec/M2-ai-chat.md](docs/spec/M2-ai-chat.md) · [docs/plan/M2-tdd.md](docs/plan/M2-tdd.md) · [docs/spec/M2-eval-set.md](docs/spec/M2-eval-set.md)（待 G1 审批）
-- 教师学习管理 Spec / 计划：[docs/spec/M1.8-teacher-learning.md](docs/spec/M1.8-teacher-learning.md) · [docs/plan/M1.8-tdd.md](docs/plan/M1.8-tdd.md)
-- M2 AI 答疑 Spec / 计划 / 评测门禁：[docs/spec/M2-ai-chat.md](docs/spec/M2-ai-chat.md) · [docs/plan/M2-tdd.md](docs/plan/M2-tdd.md) · [docs/evidence/M2-gate.md](docs/evidence/M2-gate.md) · [docs/evidence/M2-g7-checklist.md](docs/evidence/M2-g7-checklist.md)
-- 资料/权限/文件 Spec / 计划：[docs/spec/M1.6-profile-role-upload.md](docs/spec/M1.6-profile-role-upload.md) · [docs/plan/M1.6-tdd.md](docs/plan/M1.6-tdd.md)
-- 前端 Spec / 计划：[docs/spec/FE-mvp.md](docs/spec/FE-mvp.md) · [docs/plan/FE-tdd.md](docs/plan/FE-tdd.md)
-- 交付流程：[docs/01-process.md](docs/01-process.md) · 环境事实：[docs/00-environment.md](docs/00-environment.md) · 决策台账：[docs/decisions.md](docs/decisions.md)
-- M0 Spec / 计划：[docs/spec/M0-core.md](docs/spec/M0-core.md) · [docs/plan/M0-tdd.md](docs/plan/M0-tdd.md)
-- M1 Spec / 计划：[docs/spec/M1-business.md](docs/spec/M1-business.md) · [docs/plan/M1-tdd.md](docs/plan/M1-tdd.md)
+- 需求：[`CampusLearn_AI_PRD.md`](CampusLearn_AI_PRD.md) · 接口契约：[`Implements.md`](Implements.md) · OpenAPI：[`docs/openapi/v1.yaml`](docs/openapi/v1.yaml)
+- 流程与门禁：[`docs/01-process.md`](docs/01-process.md) · 环境：[`docs/00-environment.md`](docs/00-environment.md) · 决策：[`docs/decisions.md`](docs/decisions.md)
+- 各阶段 Spec/Plan：`docs/spec/`、`docs/plan/`
+- 验证/门禁证据：`docs/evidence/`；独立审查：`docs/reviews/`
+- 前端设计系统/优化：[`docs/design-system/`](docs/design-system/)、[`docs/frontend/`](docs/frontend/)
 
 ## 双仓库同步
 
 | 仓库 | 地址 | 内容 |
 | --- | --- | --- |
 | Gitee（`origin`） | <https://gitee.com/byp_hello/campus-learn-ai> | 完整开发历史 |
-| GitHub（`github`） | <https://github.com/byp123456/CampusLearn-AI> | 按里程碑切分的干净历史（`main`，作品集视图） |
+| GitHub（`github`） | <https://github.com/byp123456/CampusLearn-AI> | 作品集快照（分支 **`master`**，剔除个人文档 `docs/resume/`） |
 
-首次使用先完成一次 GitHub 登录（执行 `git push github main` 会唤起 Git Credential Manager 登录），之后每次提交后执行：
+每次提交后执行：
 
 ```powershell
 .\scripts\push-all.ps1
 ```
 
-脚本把完整历史推到 Gitee，再把当前代码快照生成一条干净提交追加到 GitHub `main`（自动剔除个人文档 `docs/resume/`，提交信息汇总新增提交标题）。`-DryRun` 只预览不推送，`-SkipGitee` / `-SkipGitHub` 可分别跳过。
+脚本把完整历史推到 Gitee，并把当前代码树生成一条干净快照提交追加到 GitHub `master`（自动剔除个人文档）。`-DryRun` 只预览不推送，`-SkipGitee` / `-SkipGitHub` 可分别跳过。
 
+## 已知限制 / 后续 P1
 
+- SSE 流式答疑、多轮会话、Ollama 兜底、教师答疑/审核状态机、NDCG/CTR 报表未实现（P1，不阻塞交付）；
+- 安全 P1：httpOnly Cookie、完整 CSP、OSS 签名 URL/防盗链；
+- 测试环境：Docker/Testcontainers、Redis 7.x 未安装；Redis/DB/DashScope 故障仅 runbook 未实测；
+- AI 非流式答疑真实 P95≈5.4s（流式目标另计）；单机/小样本压测，无长时间 soak。
 
+---
 
-
+> 本项目用于课程设计与求职作品集演示；模拟支付仅本地 `local` profile 可用，生产构建不包含 mock-pay 入口。

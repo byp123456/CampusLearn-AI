@@ -199,10 +199,10 @@ onMounted(() => {
       <div>
         <h1 class="page-title">AI 答疑</h1>
         <p class="page-subtitle">
-          对话式课程答疑：每轮独立检索课程知识库，回答附带引用来源与置信度；资料不足时给出兜底提示，不编造答案。
+          回答会附带课程资料引用与置信度；资料不足时给出提示，不编造答案。
         </p>
       </div>
-      <el-tag type="success" effect="plain" round>RAG 检索增强</el-tag>
+      <el-tag type="success" effect="plain" round>引用可核对</el-tag>
     </div>
 
     <section class="chat-shell surface" aria-label="AI 答疑对话">
@@ -259,7 +259,7 @@ onMounted(() => {
           <h2 class="welcome-title">{{ AI_WELCOME_TITLE }}</h2>
           <p class="welcome-copy">{{ AI_WELCOME_HINT }}</p>
           <ul class="welcome-tips">
-            <li>回答会附带引用来源（文档标题 / 相似度 / 原文片段），便于核对。</li>
+            <li>回答会附带引用来源（资料标题 / 匹配度 / 原文片段），便于核对。</li>
             <li>资料不足时给出常见问题或「未找到可靠内容」提示，不编造答案。</li>
             <li>选择具体课程可缩小检索范围；默认「不限课程」。</li>
           </ul>
@@ -284,7 +284,7 @@ onMounted(() => {
               <span class="typing-dot" />
               <span class="typing-dot" />
             </span>
-            <span class="muted loading-text">正在检索课程知识库并生成回答…</span>
+            <span class="muted loading-text">正在检索课程资料并生成回答…</span>
           </div>
 
           <!-- AI 结构化回答气泡 -->
@@ -445,7 +445,7 @@ onMounted(() => {
             </p>
 
             <p class="bubble-footnote muted">
-              回答基于课程知识库检索生成，如与课程资料不一致，请以课程资料或教师说明为准。
+              回答基于课程资料生成，如与原文不一致，请以课程资料或教师说明为准。
             </p>
           </div>
 
@@ -530,7 +530,7 @@ onMounted(() => {
   gap: 10px 16px;
   padding: 12px clamp(12px, 2vw, 18px);
   border-bottom: 1px solid var(--cl-border);
-  background: linear-gradient(180deg, #f8fafc, var(--cl-surface));
+  background: linear-gradient(180deg, var(--cl-surface-subtle), var(--cl-surface));
 }
 
 .toolbar-field {
@@ -553,7 +553,7 @@ onMounted(() => {
 .course-fail-hint {
   flex-basis: 100%;
   font-size: 12px;
-  color: #b45309;
+  color: var(--cl-warning);
 }
 
 .toolbar-side {
@@ -581,10 +581,7 @@ onMounted(() => {
   overflow-y: auto;
   overscroll-behavior: contain;
   scroll-behavior: smooth;
-  background:
-    radial-gradient(circle at 10% 0%, rgb(37 99 235 / 5%), transparent 34%),
-    radial-gradient(circle at 90% 100%, rgb(124 58 237 / 5%), transparent 38%),
-    #f8fafc;
+  background: var(--cl-surface-subtle);
 }
 
 .chat-welcome {
@@ -605,7 +602,7 @@ onMounted(() => {
   place-items: center;
   margin-bottom: 2px;
   border-radius: 18px;
-  background: linear-gradient(135deg, var(--cl-primary-soft), #ede9fe);
+  background: linear-gradient(135deg, var(--cl-primary-soft), var(--cl-accent-soft));
   color: var(--cl-primary);
 }
 
@@ -661,13 +658,13 @@ onMounted(() => {
   max-width: min(78%, 640px);
   border-color: transparent;
   border-radius: 16px 16px 4px 16px;
-  background: linear-gradient(135deg, #1d4ed8, #3b82f6);
+  background: linear-gradient(135deg, var(--cl-primary-dark), var(--cl-primary));
 }
 
 .bubble-system {
-  border-color: #cbd5e1;
+  border-color: var(--cl-border-strong);
   border-radius: 4px 16px 16px;
-  background: #f1f5f9;
+  background: var(--cl-surface-subtle);
   box-shadow: none;
 }
 
@@ -746,7 +743,7 @@ onMounted(() => {
 }
 
 .bubble-user .bubble-text {
-  color: #fff;
+  color: var(--cl-surface);
 }
 
 .answer-text {
@@ -804,7 +801,7 @@ onMounted(() => {
   padding: 10px 12px;
   border: 1px solid var(--cl-border);
   border-radius: 10px;
-  background: #f8fafc;
+  background: var(--cl-surface-subtle);
 }
 
 .faq-question {
@@ -830,7 +827,7 @@ onMounted(() => {
 .hot-course-link {
   display: inline-flex;
   padding: 3px 12px;
-  border: 1px solid #bfdbfe;
+  border: 1px solid var(--cl-border-strong);
   border-radius: 999px;
   background: var(--cl-primary-soft);
   color: var(--cl-primary);
@@ -840,7 +837,8 @@ onMounted(() => {
 }
 
 .hot-course-link:hover {
-  background: #dbeafe;
+  background: var(--cl-primary-soft);
+  border-color: var(--cl-primary);
 }
 
 .inline-link {
@@ -863,7 +861,7 @@ onMounted(() => {
   padding: 8px 10px;
   border: 1px solid var(--cl-border);
   border-radius: 10px;
-  background: #f8fafc;
+  background: var(--cl-surface-subtle);
 }
 
 .citation-summary {
@@ -950,20 +948,21 @@ onMounted(() => {
 }
 
 .field-error {
-  color: #dc2626;
+  color: var(--cl-danger);
   font-size: 12px;
 }
 
 .composer-send {
-  height: 40px;
+  min-height: 44px;
   flex: 0 0 auto;
   padding: 0 22px;
 }
 
 @media (max-width: 640px) {
   .chat-shell {
-    height: calc(100dvh - 300px);
-    min-height: 400px;
+    height: calc(100dvh - 230px);
+    min-height: 520px;
+    max-height: 720px;
   }
 
   .chat-toolbar {

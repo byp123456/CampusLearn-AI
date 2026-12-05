@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { RefreshLeft, Search } from '@element-plus/icons-vue'
+import { Filter, RefreshLeft, Search } from '@element-plus/icons-vue'
 
 import { ApiError, toUserMessage } from '@/api/errors'
 import { fetchCourses } from '@/api/course'
@@ -29,6 +29,7 @@ const result = ref<PageResult<CourseSummary> | null>(null)
 const loading = ref(false)
 const errorText = ref('')
 const errorTraceId = ref('')
+const filtersExpanded = ref(false)
 
 let requestSeq = 0
 
@@ -125,10 +126,10 @@ watch(
   <div class="page course-list">
     <section class="course-hero">
       <div class="hero-copy">
-        <p class="hero-eyebrow">COURSE CATALOG</p>
+        <p class="hero-eyebrow">校园课程</p>
         <h1>找到下一门想学的课</h1>
         <p class="hero-desc">
-          按分类、专业、难度与价格区间筛选校园课程；筛选条件会同步到地址栏，可刷新或分享复现。
+          按课程名称、专业、难度和价格筛选，找到适合当前学习阶段的内容。
         </p>
       </div>
       <div class="hero-stats" aria-live="polite">
@@ -138,7 +139,7 @@ watch(
         </div>
         <div class="stat">
           <span class="stat-value">{{ state.page }}</span>
-          <span class="stat-label">当前页</span>
+          <span class="stat-label">页</span>
         </div>
       </div>
     </section>
@@ -147,22 +148,44 @@ watch(
     <RecommendSection scene="HOME" :limit="5" />
 
     <el-form class="filter-panel surface" :model="state" label-position="top" @submit.prevent="applyFilters">
-      <div class="filter-grid">
-        <el-form-item label="关键词">
+      <div class="filter-primary">
+        <el-form-item class="keyword-item" label="搜索课程">
           <el-input
             v-model="state.keyword"
             :prefix-icon="Search"
-            placeholder="课程名称 / 标签"
+            placeholder="输入课程名称或标签"
             maxlength="64"
             clearable
             @keyup.enter="applyFilters"
           />
         </el-form-item>
+        <div class="filter-primary-actions">
+          <el-button type="primary" :icon="Search" native-type="submit">查询</el-button>
+          <el-button :icon="RefreshLeft" @click="resetFilters">重置</el-button>
+          <el-button
+            class="filter-toggle"
+            plain
+            :icon="Filter"
+            native-type="button"
+            aria-controls="course-filter-grid"
+            :aria-expanded="filtersExpanded"
+            @click="filtersExpanded = !filtersExpanded"
+          >
+            {{ filtersExpanded ? '收起筛选' : '更多筛选' }}
+          </el-button>
+        </div>
+      </div>
+
+      <div
+        id="course-filter-grid"
+        class="filter-grid"
+        :class="{ 'is-open': filtersExpanded }"
+      >
         <el-form-item label="分类">
-          <el-input v-model="state.category" placeholder="如：编程开发" maxlength="32" clearable />
+          <el-input v-model="state.category" placeholder="例如：编程开发" maxlength="32" clearable />
         </el-form-item>
         <el-form-item label="专业">
-          <el-input v-model="state.major" placeholder="如：计算机科学与技术" maxlength="64" clearable />
+          <el-input v-model="state.major" placeholder="例如：计算机科学与技术" maxlength="64" clearable />
         </el-form-item>
         <el-form-item label="难度">
           <el-select v-model="state.difficulty" placeholder="全部难度" clearable>
@@ -183,23 +206,19 @@ watch(
         </el-form-item>
       </div>
 
-      <div class="filter-actions">
-        <el-button type="primary" :icon="Search" native-type="submit">查询</el-button>
-        <el-button :icon="RefreshLeft" @click="resetFilters">重置</el-button>
-        <span class="filter-note">
-          分类与专业按课程库实际取值填写；难度/排序为契约枚举（§4.1），价格提交时由元换算为分。
-        </span>
-      </div>
+      <p class="filter-note">
+        {{ filtersActive ? '当前已应用筛选，可随时重置。' : '按热门、最新或价格排序，快速缩小课程范围。' }}
+      </p>
     </el-form>
 
-    <div class="result-bar">
-      <span v-if="loading" class="muted">课程加载中…</span>
+    <div class="result-bar" aria-live="polite">
+      <span v-if="loading" class="muted">加载中</span>
       <span v-else-if="errorText" class="muted">加载失败</span>
       <span v-else>
         共 <strong class="text-strong">{{ total }}</strong> 门课程
-        <span v-if="filtersActive" class="muted">· 已应用筛选</span>
+        <span v-if="filtersActive" class="muted">，已应用筛选</span>
       </span>
-      <span class="muted">第 {{ state.page }} 页 · 每页 {{ state.pageSize }} 门</span>
+      <span class="muted">第 {{ state.page }} 页，每页 {{ state.pageSize }} 门</span>
     </div>
 
     <div v-if="loading" class="course-grid" aria-busy="true" aria-label="课程加载中">
@@ -222,7 +241,7 @@ watch(
     </el-result>
 
     <el-empty v-else-if="empty" class="state-panel surface" description="没有找到符合条件的课程">
-      <p class="muted empty-hint">试试减少筛选条件，或清空后重新浏览。</p>
+      <p class="muted empty-hint">减少筛选条件后重新查询，也可以查看全部课程。</p>
       <el-button type="primary" plain @click="resetFilters">清空筛选</el-button>
     </el-empty>
 
@@ -249,88 +268,122 @@ watch(
 .course-list {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 20px;
 }
 
 .course-hero {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: 24px;
-  padding: 26px 30px;
+  padding: 24px 26px;
+  border: 1px solid var(--cl-border);
   border-radius: var(--cl-radius-lg);
-  color: #e0e7ff;
-  background:
-    radial-gradient(circle at 12% 12%, rgb(124 58 237 / 42%), transparent 40%),
-    radial-gradient(circle at 88% 90%, rgb(37 99 235 / 46%), transparent 46%),
-    linear-gradient(135deg, #0f172a, #1e1b4b);
+  background: var(--cl-surface);
   box-shadow: var(--cl-shadow-sm);
 }
 
 .hero-eyebrow {
-  color: #93c5fd;
-  font-size: 11px;
+  color: var(--cl-primary);
+  font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.16em;
 }
 
 .hero-copy h1 {
-  margin-top: 8px;
-  color: #fff;
-  font-size: clamp(24px, 3vw, 32px);
-  font-weight: 800;
-  letter-spacing: -0.02em;
+  margin-top: 6px;
+  color: var(--cl-ink);
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1.3;
 }
 
 .hero-desc {
   max-width: 560px;
   margin-top: 8px;
-  color: rgb(224 231 255 / 78%);
-  font-size: 13px;
+  color: var(--cl-muted);
+  font-size: 14px;
 }
 
 .hero-stats {
-  display: flex;
-  gap: 22px;
+  display: grid;
+  flex: 0 0 auto;
+  grid-template-columns: repeat(2, minmax(88px, 1fr));
+  gap: 8px;
 }
 
 .stat {
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
-  line-height: 1.1;
+  align-items: flex-start;
+  min-width: 96px;
+  padding: 12px 14px;
+  border-left: 2px solid var(--cl-primary);
+  background: var(--cl-primary-soft);
+  line-height: 1.15;
 }
 
 .stat-value {
-  color: #fff;
-  font-size: 28px;
-  font-weight: 800;
+  color: var(--cl-primary-dark);
+  font-size: 26px;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
 .stat-label {
   margin-top: 4px;
-  color: rgb(224 231 255 / 66%);
-  font-size: 11px;
+  color: var(--cl-muted);
+  font-size: 12px;
 }
 
 .filter-panel {
-  padding: 20px 22px 16px;
+  padding: 20px;
+}
+
+.filter-primary {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.keyword-item {
+  min-width: 0;
+  flex: 1;
+  margin-bottom: 16px;
+}
+
+.filter-primary-actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-bottom: 16px;
+}
+
+.filter-primary-actions :deep(.el-button) {
+  min-height: 44px;
+  margin: 0;
+}
+
+.filter-toggle {
+  display: none;
 }
 
 .filter-grid {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 0 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--cl-border);
 }
 
 .filter-grid :deep(.el-form-item) {
-  margin-bottom: 14px;
+  margin-bottom: 12px;
 }
 
 .filter-grid :deep(.el-form-item__label) {
   padding-bottom: 4px;
-  color: var(--cl-muted);
+  color: var(--cl-text);
   font-size: 12px;
   font-weight: 600;
 }
@@ -349,19 +402,9 @@ watch(
   color: var(--cl-muted);
 }
 
-.filter-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-  padding-top: 4px;
-  border-top: 1px dashed var(--cl-border);
-}
-
 .filter-note {
-  margin-left: auto;
   color: var(--cl-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .result-bar {
@@ -376,8 +419,8 @@ watch(
 
 .course-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(248px, 1fr));
-  gap: 18px;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 16px;
 }
 
 .skeleton-card {
@@ -409,33 +452,76 @@ watch(
 
 @media (max-width: 760px) {
   .course-hero {
-    flex-direction: column;
     align-items: flex-start;
-    padding: 22px;
+    flex-direction: column;
+    padding: 20px;
   }
 
   .hero-stats {
+    width: 100%;
     align-self: stretch;
-    justify-content: flex-start;
   }
 
   .stat {
+    min-width: 0;
     align-items: flex-start;
   }
 
+  .filter-primary {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .filter-primary-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    padding-bottom: 0;
+  }
+
+  .filter-toggle {
+    display: inline-flex;
+    grid-column: 1 / -1;
+  }
+
   .filter-grid {
+    display: none;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-top: 16px;
+  }
+
+  .filter-grid.is-open {
+    display: grid;
   }
 
   .filter-note {
-    margin-left: 0;
-    width: 100%;
+    margin-top: 12px;
   }
 }
 
 @media (max-width: 520px) {
+  .hero-copy h1 {
+    font-size: 25px;
+  }
+
+  .hero-stats {
+    grid-template-columns: 1fr 1fr;
+  }
+
   .filter-grid {
     grid-template-columns: 1fr;
+  }
+
+  .result-bar {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stat {
+    transition: none;
   }
 }
 </style>

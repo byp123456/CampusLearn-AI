@@ -273,8 +273,8 @@ export interface AiChatMessage {
 export const AI_WELCOME_TITLE = '从一个课程问题开始'
 /** 空态示例问题。 */
 export const AI_WELCOME_HINT = '例如：这门课适合零基础吗？'
-/** 页内历史说明（刷新清空；多轮会话持久化属 P1，页面需明示）。 */
-export const AI_HISTORY_NOTE = '页内历史，刷新清空；多轮会话持久化为 P1'
+/** 页内历史说明（刷新清空；持久化能力留待后续版本）。 */
+export const AI_HISTORY_NOTE = '本次对话仅在当前页面保留，刷新后清空'
 
 /** 构造用户问题消息：去首尾空白，避免气泡展示多余空白。 */
 export function createUserMessage(id: number, question: string): AiChatMessage {

@@ -76,7 +76,8 @@ class RecommendExplainCacheTtlContractTest {
     void setUp() {
         cleanUp();
         cleanExplainCache();
-        suffix = String.valueOf(System.nanoTime()).substring(8);
+        // G4-01（M4 T4.9）：UUID 唯一后缀（原 nanoTime 末位可能撞 users.uk_users_username）
+        suffix = java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 12);
         studentId = insertUser("m3ttl_stu_" + suffix);
         teacherId = insertUser("m3ttl_tea_" + suffix);
         insertCourse("M3TTL_Java课_" + suffix, "[\"java\"]", 9_900_000);
